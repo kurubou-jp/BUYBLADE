@@ -3,18 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BUYBLADE - BETA (T-System)</title>
+  <title>BUYBLADE X - 3Dベイバトル＆カスタマイズ</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="parts-db.js"></script>
   <style>
     :root {
-      --bg-dark: #060a13;
-      --panel-bg: rgba(15, 23, 42, 0.88);
-      --panel-border: rgba(56, 189, 248, 0.35);
-      --accent-green: #00e676;
-      --accent-cyan: #00e5ff;
+      --bg-dark: #070b14;
+      --panel-bg: rgba(13, 21, 38, 0.84);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #00e5ff;
+      --accent-red: #ff2a5f;
       --accent-gold: #ffd740;
-      --accent-red: #ff3d00;
-      --text-main: #f0f4f8;
-      --text-sub: #94a3b8;
+      --accent-green: #00e676;
+      --accent-purple: #c084fc;
+      --accent-orange: #ff9100;
     }
 
     * {
@@ -22,28 +26,47 @@
       user-select: none;
       margin: 0;
       padding: 0;
-      font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
     }
 
     body {
-      background-color: var(--bg-dark);
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background: var(--bg-dark);
       color: var(--text-main);
       overflow: hidden;
+      width: 100vw;
       height: 100vh;
-      display: flex;
-      flex-direction: column;
     }
 
-    header {
-      height: 54px;
-      background: linear-gradient(90deg, rgba(8, 13, 26, 0.92), rgba(15, 23, 42, 0.92), rgba(8, 13, 26, 0.92));
-      border-bottom: 1px solid rgba(0, 230, 118, 0.45);
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
       display: flex;
-      align-items: center;
+      flex-direction: column;
       justify-content: space-between;
-      padding: 0 20px;
-      z-index: 20;
-      gap: 10px;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* 共通ヘッダー */
+    .top-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 22px;
+      background: linear-gradient(180deg, rgba(5, 9, 18, 0.92), rgba(5, 9, 18, 0));
+      pointer-events: auto;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     .header-left {
@@ -53,372 +76,300 @@
       flex-wrap: wrap;
     }
 
-    .effect-toggle-btn {
-      background: rgba(0, 230, 118, 0.18);
-      border: 1px solid var(--accent-green);
-      color: var(--accent-green);
-      padding: 5px 14px;
-      border-radius: 20px;
-      font-size: 0.82rem;
-      font-weight: 800;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .effect-toggle-btn.off {
-      background: rgba(100, 116, 139, 0.2);
-      border-color: #64748b;
-      color: #94a3b8;
-    }
-
-    .account-chip-btn {
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(0, 229, 255, 0.55);
-      color: var(--accent-cyan);
-      padding: 5px 12px;
-      border-radius: 20px;
-      font-size: 0.8rem;
-      font-weight: 800;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .account-chip-btn:hover {
-      background: rgba(0, 229, 255, 0.15);
-    }
-
-    .status-bar {
-      display: flex;
+    .account-chip {
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s;
+    }
+
+    .account-chip:hover {
+      transform: translateY(-1px);
+      background: rgba(30, 41, 59, 0.95);
+    }
+
+    .rank-badge {
+      background: linear-gradient(90deg, #ff9100, #ff3d00);
+      color: #fff;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 14px rgba(255, 61, 0, 0.45);
+    }
+
+    .currency-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
       flex-wrap: wrap;
     }
 
-    .currency-box {
+    .currency-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--panel-border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
       display: flex;
       align-items: center;
       gap: 6px;
-      background: rgba(6, 10, 19, 0.9);
-      border: 1px solid var(--panel-border);
-      padding: 4px 12px;
-      border-radius: 20px;
-      font-weight: bold;
-      font-size: 0.88rem;
     }
 
-    .coin-b { color: var(--accent-gold); }
-    .coin-dia { color: var(--accent-cyan); }
-    .coin-ruby { color: #ff4081; }
-
-    .rank-badge {
-      background: linear-gradient(135deg, #00e676, #00b0ff);
-      color: #041018;
-      padding: 5px 14px;
-      border-radius: 8px;
-      font-weight: 900;
-      font-size: 0.88rem;
-      box-shadow: 0 0 12px rgba(0, 230, 118, 0.4);
+    .effect-toggle-btn {
+      border: 1px solid rgba(0, 230, 118, 0.55);
+      background: rgba(0, 230, 118, 0.16);
+      color: #69f0ae;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: all 0.15s;
     }
 
-    #app-container {
-      flex: 1;
-      display: flex;
-      position: relative;
-      overflow: hidden;
+    .effect-toggle-btn:hover {
+      transform: translateY(-1px);
     }
 
-    #canvas-container {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
+    .effect-toggle-btn.off {
+      border-color: rgba(148, 163, 184, 0.45);
+      background: rgba(51, 65, 85, 0.45);
+      color: #cbd5e1;
     }
 
+    /* スクリーン管理 */
     .screen {
-      position: absolute;
-      inset: 0;
-      z-index: 10;
       display: none;
-      padding: 18px 24px;
-      overflow-y: auto;
-      background: rgba(6, 10, 19, 0.72);
-      backdrop-filter: blur(4px);
+      width: 100%;
+      height: 100%;
+      position: relative;
+      pointer-events: none;
     }
 
     .screen.active {
       display: flex;
       flex-direction: column;
-    }
-
-    #screen-home {
-      background: radial-gradient(circle at 50% 35%, rgba(0, 229, 255, 0.08), rgba(6, 10, 19, 0.55) 75%);
-      backdrop-filter: none;
-      align-items: center;
-      justify-content: flex-start;
-      padding-top: 16px;
-    }
-
-    #screen-battle {
-      background: transparent;
-      backdrop-filter: none;
-      pointer-events: none;
       justify-content: space-between;
     }
 
-    #screen-battle .interactive {
-      pointer-events: auto;
-    }
-
-    .center-home-stack {
+    /* ホーム画面 */
+    .home-content {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-      max-width: 720px;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 20px 28px 32px;
       width: 100%;
-      z-index: 15;
+      height: 100%;
+      pointer-events: none;
     }
 
-    .center-logo-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      border: 2px dashed var(--accent-green);
-      padding: 10px 36px;
-      border-radius: 14px;
-      background: rgba(10, 18, 34, 0.82);
-      box-shadow: 0 0 24px rgba(0, 230, 118, 0.22);
+    .home-title-box {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 18px 24px;
+      max-width: 480px;
     }
 
-    .center-logo-box .title-text {
+    .game-logo {
       font-size: 2.3rem;
       font-weight: 900;
-      letter-spacing: 5px;
-      background: linear-gradient(90deg, #00e676, #00e5ff, #ffd740);
+      font-style: italic;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #00e5ff, #ffffff, #ff2a5f);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      line-height: 1.1;
     }
 
-    .center-logo-box .sub-tag {
-      font-size: 0.72rem;
-      letter-spacing: 2px;
-      color: var(--accent-cyan);
-      font-weight: bold;
+    .game-sub {
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      margin-top: 6px;
     }
 
-    .home-account-sub {
-      font-size: 0.82rem;
-      color: #cbd5e1;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 4px 14px;
-      border-radius: 999px;
-      font-weight: bold;
+    .equipped-summary {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.85rem;
+      line-height: 1.6;
     }
 
-    .center-menu-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(180px, 1fr));
-      gap: 12px;
-      width: 100%;
-      max-width: 560px;
+    .home-menu-buttons {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      width: 280px;
     }
 
     .btn {
       border: none;
-      border-radius: 10px;
-      padding: 13px 16px;
-      font-size: 1rem;
+      border-radius: 14px;
+      padding: 13px 18px;
+      font-size: 0.98rem;
       font-weight: 800;
       cursor: pointer;
-      transition: transform 0.12s, filter 0.15s, box-shadow 0.15s;
-      color: #fff;
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 8px;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
     }
 
     .btn:hover:not(:disabled) {
-      transform: translateY(-2px);
-      filter: brightness(1.12);
+      transform: translateY(-2px) scale(1.015);
+      filter: brightness(1.08);
     }
 
     .btn:active:not(:disabled) {
-      transform: translateY(1px);
+      transform: translateY(1px) scale(0.99);
     }
 
     .btn:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
       cursor: not-allowed;
     }
 
     .btn-battle {
-      grid-column: span 2;
-      background: linear-gradient(135deg, #00e676, #00b0ff);
-      color: #041018;
-      font-size: 1.35rem;
-      padding: 17px;
-      box-shadow: 0 0 22px rgba(0, 230, 118, 0.45);
+      background: linear-gradient(135deg, #ff1744, #ff6d00);
+      box-shadow: 0 6px 22px rgba(255, 23, 68, 0.45);
+      font-size: 1.12rem;
+      padding: 15px 20px;
     }
 
-    .btn-custom { background: linear-gradient(135deg, #2563eb, #0ea5e9); }
-    .btn-shop { background: linear-gradient(135deg, #f59e0b, #ea580c); }
-    .btn-gacha { background: linear-gradient(135deg, #ec4899, #8b5cf6); }
-    .btn-index { background: linear-gradient(135deg, #06b6d4, #6366f1); }
-    .btn-hangar { background: linear-gradient(135deg, #10b981, #0d9488); }
+    .btn-custom {
+      background: linear-gradient(135deg, #00b0ff, #005ecb);
+      box-shadow: 0 4px 16px rgba(0, 176, 255, 0.35);
+    }
+
+    .btn-hangar {
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+      box-shadow: 0 4px 16px rgba(20, 184, 166, 0.35);
+    }
+
+    .btn-shop {
+      background: linear-gradient(135deg, #ffab00, #ff6d00);
+      box-shadow: 0 4px 16px rgba(255, 171, 0, 0.35);
+    }
+
+    .btn-gacha {
+      background: linear-gradient(135deg, #d500f9, #651fff);
+      box-shadow: 0 4px 16px rgba(213, 0, 249, 0.38);
+    }
+
+    .btn-index {
+      background: linear-gradient(135deg, #10b981, #047857);
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+    }
+
     .btn-account {
-      grid-column: span 2;
-      background: linear-gradient(135deg, #6366f1, #0ea5e9);
-      padding: 11px 16px;
-      font-size: 0.96rem;
-    }
-    .btn-locked {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px dashed #475569;
-      color: #64748b;
-      padding: 10px 12px;
-      font-size: 0.88rem;
-    }
-
-    .btn small {
-      font-size: 0.7rem;
-      font-weight: normal;
-      opacity: 0.92;
-    }
-
-    .bottom-spec-strip {
-      margin-top: auto;
-      width: 100%;
-      max-width: 1020px;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 14px;
-      padding: 12px 18px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 0.84rem;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-    }
-
-    .home-bey-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .home-bey-name {
-      font-size: 1.15rem;
-      font-weight: 900;
-      color: var(--accent-gold);
-      letter-spacing: 1px;
-      text-shadow: 0 0 10px rgba(255, 215, 64, 0.25);
-    }
-
-    .spec-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .spec-pill {
-      background: rgba(6, 10, 19, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      padding: 4px 10px;
-      border-radius: 6px;
-    }
-
-    .stat-inline {
-      display: flex;
-      gap: 12px;
-      font-weight: bold;
-    }
-
-    .sub-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      max-width: 1120px;
-      width: 100%;
-      margin: 0 auto 12px;
-      gap: 12px;
-      flex-wrap: wrap;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
     }
 
     .btn-back {
-      background: #334155;
-      padding: 8px 16px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      flex-direction: row;
-    }
-
-    .custom-top-panel {
-      max-width: 1120px;
-      width: 100%;
-      margin: 0 auto 12px;
-      display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 12px;
-    }
-
-    @media (max-width: 780px) {
-      .custom-top-panel {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .spin-selector-bar {
-      background: var(--panel-bg);
+      background: rgba(30, 41, 59, 0.9);
       border: 1px solid var(--panel-border);
-      border-radius: 12px;
-      padding: 12px 16px;
+      padding: 10px 18px;
+      font-size: 0.92rem;
+    }
+
+    /* パネル画面 */
+    .panel-screen {
+      padding: 12px 24px 24px;
+      height: calc(100vh - 64px);
+      pointer-events: auto;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      padding: 14px 20px;
+      border-radius: 16px;
+      flex-wrap: wrap;
       gap: 10px;
     }
 
-    .spin-toggle-group {
+    .panel-title {
+      font-size: 1.35rem;
+      font-weight: 900;
+    }
+
+    /* 回転方向セレクター＆横から見た図 */
+    .spin-selector-bar {
       display: flex;
-      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      padding: 12px 18px;
+      border-radius: 16px;
+      flex-wrap: wrap;
+    }
+
+    .spin-btn-group {
+      display: flex;
+      gap: 8px;
     }
 
     .spin-btn {
-      padding: 8px 16px;
-      border-radius: 8px;
-      border: 2px solid #475569;
-      background: #0f172a;
-      color: #cbd5e1;
+      padding: 9px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
       font-weight: 800;
+      font-size: 0.9rem;
       cursor: pointer;
-      transition: all 0.15s;
+      transition: all 0.14s ease;
     }
 
     .spin-btn.active-right {
-      border-color: var(--accent-cyan);
-      background: rgba(0, 229, 255, 0.18);
-      color: var(--accent-cyan);
-      box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+      background: linear-gradient(135deg, #0284c7, #00e5ff);
+      color: #04101f;
+      border-color: #7dd3fc;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
     }
 
     .spin-btn.active-left {
-      border-color: #f472b6;
-      background: rgba(244, 114, 182, 0.18);
-      color: #f9a8d4;
-      box-shadow: 0 0 10px rgba(244, 114, 182, 0.3);
+      background: linear-gradient(135deg, #db2777, #f472b6);
+      color: #fff;
+      border-color: #fbcfe8;
+      box-shadow: 0 0 14px rgba(244, 114, 182, 0.45);
     }
 
-    .sideview-box {
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 12px;
-      padding: 10px 14px;
+    .sideview-card {
+      background: rgba(9, 15, 29, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 16px;
+      padding: 12px 16px;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -428,70 +379,168 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.8rem;
-      font-weight: bold;
-      color: var(--accent-cyan);
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      font-weight: 700;
     }
 
     #sideview-canvas {
       width: 100%;
-      height: 112px;
-      background: radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.95), rgba(4, 8, 16, 0.98));
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 8px;
+      max-width: 520px;
+      height: 120px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      align-self: center;
     }
 
-    .tabs {
+    .category-tabs {
       display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-      max-width: 1120px;
-      width: 100%;
-      margin-left: auto;
-      margin-right: auto;
+      gap: 10px;
       flex-wrap: wrap;
-      align-items: center;
     }
 
     .tab-btn {
-      background: #1e293b;
-      color: var(--text-sub);
+      padding: 10px 18px;
+      border-radius: 12px;
       border: 1px solid var(--panel-border);
-      padding: 9px 18px;
-      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      color: var(--text-muted);
+      font-weight: 800;
       cursor: pointer;
-      font-weight: bold;
+      transition: all 0.15s;
     }
 
     .tab-btn.active {
-      background: var(--accent-green);
-      color: #000;
-      border-color: var(--accent-green);
+      background: linear-gradient(135deg, #00e5ff, #0077ff);
+      color: #061021;
+      border-color: transparent;
     }
 
     .items-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
       gap: 14px;
-      max-width: 1120px;
-      width: 100%;
-      margin: 0 auto;
+      padding-bottom: 20px;
     }
 
-    .preset-grid {
+    .item-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .item-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .item-card.equipped {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 16px rgba(0, 230, 118, 0.25);
+    }
+
+    .item-card.unowned-index {
+      opacity: 0.72;
+      border-style: dashed;
+    }
+
+    .card-top-badges {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .rarity {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.6px;
+    }
+
+    .rarity-N { background: #475569; color: #f1f5f9; }
+    .rarity-R { background: #0284c7; color: #e0f2fe; }
+    .rarity-SR { background: #9333ea; color: #f3e8ff; }
+    .rarity-SSR { background: linear-gradient(90deg, #ffab00, #ff1744); color: #fff; }
+
+    .own-badge {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .own-badge.yes {
+      background: rgba(0, 230, 118, 0.18);
+      color: #69f0ae;
+      border: 1px solid rgba(0, 230, 118, 0.4);
+    }
+
+    .own-badge.no {
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    .type-tag {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #bae6fd;
+    }
+
+    .item-stats-mini {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .stat-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 8px;
+    }
+
+    .stat-row {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
-      gap: 14px;
-      max-width: 1120px;
-      width: 100%;
-      margin: 0 auto;
+      grid-template-columns: 42px 1fr 28px;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
     }
 
+    .stat-bar-bg {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .stat-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* 倉庫プリセットカード */
     .preset-card {
       background: var(--panel-bg);
-      border: 2px solid var(--panel-border);
-      border-radius: 12px;
-      padding: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 15px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -500,62 +549,55 @@
 
     .preset-card.empty-slot {
       border-style: dashed;
-      border-color: rgba(148, 163, 184, 0.45);
-      background: rgba(10, 16, 30, 0.72);
+      border-color: rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.62);
     }
 
     .preset-slot-tag {
       font-size: 0.74rem;
-      font-weight: 900;
-      color: var(--accent-cyan);
+      font-weight: 800;
+      color: #7dd3fc;
       letter-spacing: 0.5px;
     }
 
     .preset-title-row {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 6px;
       margin-top: 4px;
     }
 
     .preset-name {
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 900;
-      color: var(--accent-gold);
+      color: #f8fafc;
       word-break: break-all;
     }
 
     .preset-mini-btn {
-      background: rgba(30, 41, 59, 0.95);
-      border: 1px solid rgba(148, 163, 184, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(30, 41, 59, 0.85);
       color: #e2e8f0;
-      border-radius: 6px;
-      padding: 3px 8px;
+      border-radius: 7px;
+      padding: 3px 7px;
       font-size: 0.72rem;
-      font-weight: bold;
+      font-weight: 700;
       cursor: pointer;
     }
 
-    .preset-mini-btn:hover {
-      border-color: var(--accent-cyan);
-      color: var(--accent-cyan);
-    }
-
     .preset-mini-btn.danger:hover {
-      border-color: var(--accent-red);
-      color: #ff8a80;
+      background: rgba(239, 68, 68, 0.35);
+      border-color: #f87171;
     }
 
     .preset-parts-list {
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: #cbd5e1;
-      line-height: 1.55;
-      margin-top: 8px;
-      background: rgba(6, 10, 19, 0.72);
-      border-radius: 8px;
+      line-height: 1.5;
+      background: rgba(2, 6, 23, 0.45);
       padding: 8px 10px;
-      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
     }
 
     .preset-actions {
@@ -564,61 +606,25 @@
       gap: 8px;
     }
 
-    .current-bey-banner {
-      max-width: 1120px;
-      width: 100%;
-      margin: 0 auto 12px;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(0, 230, 118, 0.45);
-      border-radius: 12px;
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 0.85rem;
-    }
-
-    .auth-container {
-      max-width: 480px;
-      width: 100%;
-      margin: 8px auto;
+    /* アカウント認証カード */
+    .auth-card {
       background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 16px;
-      padding: 24px;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      backdrop-filter: blur(12px);
+      border-radius: 18px;
+      padding: 20px;
+      max-width: 520px;
+      width: 100%;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      gap: 14px;
     }
 
     .auth-mode-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      background: rgba(6, 10, 19, 0.9);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      gap: 4px;
-    }
-
-    .auth-mode-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-sub);
-      padding: 10px;
-      border-radius: 8px;
-      font-weight: 800;
-      font-size: 0.92rem;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .auth-mode-btn.active {
-      background: var(--accent-cyan);
-      color: #041018;
+      gap: 8px;
     }
 
     .auth-field {
@@ -628,263 +634,163 @@
     }
 
     .auth-field label {
-      font-size: 0.82rem;
-      font-weight: bold;
+      font-size: 0.84rem;
+      font-weight: 800;
       color: #cbd5e1;
     }
 
-    .auth-input {
+    .auth-field input {
       width: 100%;
-      background: rgba(6, 10, 19, 0.95);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      color: #fff;
-      padding: 11px 14px;
-      border-radius: 8px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(2, 6, 23, 0.75);
+      color: #f8fafc;
       font-size: 0.95rem;
-      user-select: text;
       outline: none;
     }
 
-    .auth-input:focus {
-      border-color: var(--accent-green);
-      box-shadow: 0 0 0 2px rgba(0, 230, 118, 0.2);
+    .auth-field input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
     }
 
     .auth-status-msg {
       font-size: 0.84rem;
-      font-weight: bold;
-      padding: 10px 12px;
-      border-radius: 8px;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-radius: 10px;
       display: none;
     }
 
     .auth-status-msg.error {
       display: block;
-      background: rgba(255, 61, 0, 0.16);
-      border: 1px solid rgba(255, 61, 0, 0.5);
-      color: #ff8a80;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      color: #fca5a5;
     }
 
     .auth-status-msg.success {
       display: block;
-      background: rgba(0, 230, 118, 0.16);
-      border: 1px solid rgba(0, 230, 118, 0.5);
-      color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
     }
 
-    .logged-in-card {
-      background: rgba(6, 10, 19, 0.88);
-      border: 1px solid rgba(0, 229, 255, 0.35);
-      border-radius: 12px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .item-card {
-      background: var(--panel-bg);
-      border: 2px solid var(--panel-border);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .item-card.equipped {
-      border-color: var(--accent-green);
-      box-shadow: 0 0 12px rgba(0, 230, 118, 0.25);
-    }
-
-    .item-card.unowned-index {
-      border-style: dashed;
-      border-color: rgba(148, 163, 184, 0.45);
-      background: rgba(10, 16, 30, 0.82);
-    }
-
-    .card-top-badges {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .item-card .rarity {
-      font-size: 0.72rem;
-      font-weight: bold;
-      padding: 2px 8px;
-      border-radius: 4px;
-      display: inline-block;
-    }
-
-    .own-badge {
-      font-size: 0.72rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 4px;
-    }
-
-    .own-badge.yes {
-      background: rgba(0, 230, 118, 0.18);
-      color: var(--accent-green);
-      border: 1px solid rgba(0, 230, 118, 0.45);
-    }
-
-    .own-badge.no {
-      background: rgba(148, 163, 184, 0.16);
-      color: #cbd5e1;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-    }
-
-    .type-tag {
-      font-size: 0.72rem;
-      font-weight: bold;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--accent-cyan);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      margin-top: 6px;
-      display: inline-block;
-    }
-
-    .stat-bars {
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 0.75rem;
-    }
-
-    .stat-row {
-      display: grid;
-      grid-template-columns: 46px 1fr 28px;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .stat-bar-bg {
-      height: 6px;
-      background: rgba(15, 23, 42, 0.95);
-      border-radius: 3px;
-      overflow: hidden;
-    }
-
-    .stat-bar-fill {
-      height: 100%;
-      border-radius: 3px;
-    }
-
-    .index-summary-box {
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 10px;
-      padding: 8px 14px;
-      font-size: 0.85rem;
-      font-weight: bold;
-      color: var(--accent-gold);
-    }
-
-    .rarity-N { background: #475569; color: #fff; }
-    .rarity-R { background: #0284c7; color: #fff; }
-    .rarity-SR { background: #d97706; color: #fff; }
-    .rarity-SSR { background: linear-gradient(135deg, #ec4899, #f59e0b); color: #fff; box-shadow: 0 0 8px rgba(236, 72, 153, 0.5); }
-
-    .item-stats-mini {
-      font-size: 0.78rem;
-      color: var(--text-sub);
-      line-height: 1.5;
-    }
-
-    .gacha-container {
-      max-width: 840px;
+    /* バトルHUD */
+    .battle-hud {
       width: 100%;
-      margin: auto;
-      text-align: center;
-    }
-
-    .gacha-banners {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-    }
-
-    @media (max-width: 720px) {
-      .gacha-banners {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .gacha-box {
-      background: var(--panel-bg);
-      border: 2px solid var(--panel-border);
-      border-radius: 14px;
-      padding: 20px;
+      height: 100%;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
+      padding: 12px 22px 20px;
+      pointer-events: none;
     }
 
-    .gacha-box.normal { border-color: var(--accent-green); }
-    .gacha-box.locked { opacity: 0.5; }
-
-    #gacha-result-modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.85);
-      z-index: 100;
-      display: none;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #gacha-result-modal.show { display: flex; }
-
-    .gacha-result-card {
-      background: linear-gradient(145deg, #1e293b, #0f172a);
-      border: 3px solid var(--accent-gold);
-      border-radius: 16px;
-      padding: 30px;
-      text-align: center;
-      max-width: 380px;
-      width: 90%;
-    }
-
-    .battle-hud-top {
+    .battle-top-bar {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 16px;
-      flex-wrap: wrap;
+      gap: 14px;
     }
 
-    .fighter-hud {
-      background: rgba(10, 16, 30, 0.88);
-      border: 2px solid var(--panel-border);
-      border-radius: 12px;
+    .fighter-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
       padding: 12px 16px;
-      width: 270px;
+      min-width: 255px;
+      max-width: 310px;
     }
 
-    .fighter-hud.player { border-color: var(--accent-cyan); }
-    .fighter-hud.cpu { border-color: var(--accent-red); }
+    .fighter-card.player { border-left: 4px solid var(--accent-blue); }
+    .fighter-card.cpu { border-right: 4px solid var(--accent-red); text-align: right; }
+
+    .fighter-name {
+      font-weight: 900;
+      font-size: 0.98rem;
+    }
+
+    .fighter-bey {
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .gauge-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      font-weight: 700;
+      margin-top: 5px;
+    }
+
+    .gauge-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .gauge-fill-spin {
+      height: 100%;
+      background: linear-gradient(90deg, #00e5ff, #00e676);
+      transition: width 0.08s linear;
+    }
+
+    .gauge-fill-burst {
+      height: 100%;
+      background: linear-gradient(90deg, #ffab00, #ff1744);
+      transition: width 0.08s linear;
+    }
+
+    .gauge-fill-load {
+      height: 100%;
+      background: linear-gradient(90deg, #ff9100, #ff1744);
+      transition: width 0.08s linear;
+    }
+
+    .score-center-box {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 10px 20px;
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .round-label {
+      font-size: 0.78rem;
+      color: var(--accent-gold);
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 4px;
+      font-size: 1.3rem;
+      font-weight: 900;
+    }
 
     .score-dots {
       display: flex;
-      gap: 6px;
-      margin: 6px 0;
+      gap: 5px;
+      justify-content: center;
+      margin-top: 4px;
     }
 
     .score-dot {
-      width: 15px;
-      height: 15px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
-      background: #1e293b;
-      border: 1px solid #475569;
+      background: rgba(255, 255, 255, 0.2);
     }
 
     .score-dot.filled {
@@ -892,37 +798,57 @@
       box-shadow: 0 0 8px var(--accent-gold);
     }
 
-    .gauge-wrap { margin-top: 6px; }
-    .gauge-label { font-size: 0.72rem; display: flex; justify-content: space-between; }
-    .gauge-bg {
-      height: 8px;
-      background: #090d16;
-      border-radius: 4px;
-      overflow: hidden;
-      margin-top: 2px;
+    .battle-banner {
+      position: fixed;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      font-size: 2.1rem;
+      font-weight: 900;
+      font-style: italic;
+      text-align: center;
+      color: #fff;
+      text-shadow: 0 0 24px rgba(255, 23, 68, 0.9), 0 4px 12px rgba(0, 0, 0, 0.85);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 30;
+      white-space: nowrap;
     }
-    .gauge-spin { height: 100%; background: var(--accent-cyan); width: 100%; transition: width 0.08s; }
-    .gauge-burst { height: 100%; background: var(--accent-red); width: 0%; transition: width 0.08s; }
-    .gauge-load { height: 100%; background: linear-gradient(90deg, #ffab40, #ff3d00); width: 0%; transition: width 0.08s; }
 
-    .finish-legend {
-      background: rgba(10, 16, 30, 0.82);
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 10px;
-      padding: 6px 12px;
-      font-size: 0.72rem;
+    .battle-banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .battle-bottom-bar {
       display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: auto;
       gap: 10px;
       flex-wrap: wrap;
-      justify-content: center;
-      margin-top: 4px;
     }
 
+    .stadium-legend {
+      display: flex;
+      gap: 12px;
+      background: rgba(10, 16, 30, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+
+    /* シュートタイミング演出 */
     #shoot-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(5, 10, 20, 0.8);
-      z-index: 50;
+      background: rgba(4, 8, 18, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 40;
       display: none;
       flex-direction: column;
       align-items: center;
@@ -931,555 +857,414 @@
       pointer-events: auto;
     }
 
-    #shoot-overlay.active { display: flex; }
+    #shoot-overlay.active {
+      display: flex;
+    }
 
-    .countdown-text {
-      font-size: 3.4rem;
+    .shoot-countdown {
+      font-size: 3rem;
       font-weight: 900;
+      font-style: italic;
       color: var(--accent-gold);
-      text-shadow: 0 0 20px rgba(255, 215, 64, 0.7);
-      letter-spacing: 3px;
-      text-align: center;
+      text-shadow: 0 0 25px rgba(255, 215, 64, 0.6);
     }
 
     .launcher-stage {
-      width: 460px;
-      max-width: 92vw;
-      height: 160px;
-      background: rgba(15, 23, 42, 0.95);
-      border: 2px solid var(--accent-green);
-      border-radius: 16px;
       position: relative;
+      width: 500px;
+      max-width: 92vw;
+      height: 150px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 20px;
       display: flex;
       align-items: center;
-      padding: 0 30px;
+      padding: 0 24px;
       overflow: hidden;
     }
 
-    .launcher-body-shape {
-      width: 90px;
-      height: 90px;
+    .launcher-body {
+      width: 92px;
+      height: 54px;
       background: linear-gradient(135deg, #10b981, #047857);
-      border: 3px solid #6ee7b7;
-      border-radius: 14px;
-      position: relative;
-      z-index: 3;
+      border-radius: 12px;
+      border: 2px solid #a7f3d0;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
-    }
-
-    .launcher-body-shape::after {
-      content: "T-LAUNCHER";
-      font-size: 0.6rem;
-      font-weight: bold;
-      color: #ecfdf5;
-    }
-
-    .launcher-hole {
-      width: 14px;
-      height: 22px;
-      background: #064e3b;
-      border: 2px solid #a7f3d0;
-      border-radius: 4px;
-      position: absolute;
-      right: -8px;
-      top: 50%;
-      transform: translateY(-50%);
+      font-weight: 900;
+      font-size: 0.82rem;
+      z-index: 2;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
     }
 
     .launcher-cord {
-      height: 6px;
-      background: #e2e8f0;
-      position: absolute;
-      left: 120px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 1;
-      width: 150px;
+      height: 10px;
+      background: repeating-linear-gradient(90deg, #f8fafc 0px, #f8fafc 8px, #64748b 8px, #64748b 14px);
+      border-radius: 4px;
+      margin-left: -2px;
+      transition: width 0.04s linear;
     }
 
     .launcher-handle {
+      position: absolute;
       width: 34px;
-      height: 54px;
-      background: linear-gradient(135deg, #f59e0b, #ef4444);
-      border: 3px solid #fef08a;
-      border-radius: 8px;
-      position: absolute;
-      left: 125px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 2;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      font-size: 0.7rem;
-      color: #fff;
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
-    }
-
-    .sweet-spot-guide {
-      position: absolute;
-      left: 124px;
-      top: 16px;
-      bottom: 16px;
-      width: 40px;
-      border: 2px dashed var(--accent-gold);
-      border-radius: 8px;
-      background: rgba(255, 215, 64, 0.12);
-      pointer-events: none;
+      height: 76px;
+      background: linear-gradient(180deg, #ff5252, #b71c1c);
+      border: 2px solid #ffcdd2;
+      border-radius: 9px;
+      top: 37px;
+      left: 340px;
+      box-shadow: 0 0 16px rgba(255, 82, 82, 0.6);
     }
 
     .shoot-hint {
-      font-size: 0.95rem;
-      color: #fff;
-      background: rgba(0, 230, 118, 0.18);
-      border: 1px solid var(--accent-green);
-      padding: 8px 18px;
-      border-radius: 20px;
+      font-size: 0.98rem;
+      color: #e2e8f0;
       text-align: center;
+      line-height: 1.5;
     }
 
-    #battle-banner {
-      position: fixed;
-      top: 45%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: 2.3rem;
-      font-weight: 900;
-      color: #fff;
-      text-shadow: 0 4px 20px rgba(0,0,0,0.9), 0 0 15px var(--accent-green);
-      pointer-events: none;
-      z-index: 40;
-      text-align: center;
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-
-    #battle-banner.show { opacity: 1; }
-
-    .battle-bottom-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    #match-result-modal {
+    /* モーダル */
+    .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.85);
-      z-index: 90;
+      background: rgba(3, 7, 15, 0.82);
+      backdrop-filter: blur(8px);
+      z-index: 50;
       display: none;
       align-items: center;
       justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
     }
 
-    #match-result-modal.show { display: flex; }
+    .modal-backdrop.show {
+      display: flex;
+    }
 
-    .result-box {
-      background: var(--panel-bg);
-      border: 2px solid var(--accent-green);
-      border-radius: 16px;
-      padding: 32px;
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 22px;
+      padding: 26px 30px;
+      max-width: 440px;
+      width: 100%;
       text-align: center;
-      max-width: 420px;
-      width: 90%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-title {
+      font-size: 1.8rem;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .modal-reward {
+      font-size: 1.15rem;
+      color: var(--accent-gold);
+      font-weight: 800;
+      margin: 14px 0 20px;
+    }
+
+    .spec-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 0.78rem;
+      margin: 2px 3px 2px 0;
     }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="parts-db.js"></script>
 </head>
 <body>
+  <div id="canvas-container"></div>
 
-  <header>
-    <div class="header-left">
-      <button id="btn-effect-toggle" class="effect-toggle-btn" onclick="toggleEffects()">
-        ✨ 効果: ON
-      </button>
-      <button class="account-chip-btn" onclick="openScreen('account')">
-        👤 <span id="ui-account-name">ゲスト</span>
-      </button>
+  <div id="ui-layer">
+    <!-- 共通ヘッダー -->
+    <div class="top-header">
+      <div class="header-left">
+        <button class="account-chip" onclick="openScreen('account')" title="アカウントログイン・登録・ログアウト">
+          <span>👤</span>
+          <span id="ui-account-name">ゲスト</span>
+        </button>
+        <div class="rank-badge" id="ui-rank">RANK 1 (ビギナー)</div>
+      </div>
+
+      <div class="currency-bar">
+        <button class="effect-toggle-btn" id="btn-effect-toggle" onclick="toggleEffects()">✨ 効果: ON</button>
+        <div class="currency-pill">🪙 <span id="ui-bcoin">500</span></div>
+        <div class="currency-pill">💎 <span id="ui-diamond">0</span></div>
+        <div class="currency-pill">♦️ <span id="ui-ruby">0</span></div>
+      </div>
     </div>
-
-    <div class="status-bar">
-      <div class="currency-box coin-b">
-        <span>🪙 Bコイン:</span>
-        <span id="ui-bcoin">500</span>
-      </div>
-      <div class="currency-box coin-dia">
-        <span>💎</span>
-        <span id="ui-diamond">0</span>
-      </div>
-      <div class="currency-box coin-ruby">
-        <span>♦️</span>
-        <span id="ui-ruby">0</span>
-      </div>
-      <div class="rank-badge" id="ui-rank">RANK 1 (ビギナー)</div>
-    </div>
-  </header>
-
-  <div id="app-container">
-    <div id="canvas-container"></div>
 
     <!-- 1. ホーム画面 -->
     <div id="screen-home" class="screen active">
-      <div class="center-home-stack">
-        <div class="center-logo-box" title="デザイン担当のロゴに差し替え予定">
-          <span class="title-text">BUYBLADE</span>
-          <span class="sub-tag">XTREME T-STADIUM // CORE ENGINE</span>
+      <div class="home-content">
+        <div class="home-title-box">
+          <div class="game-logo">BUYBLADE X</div>
+          <div class="game-sub" id="home-account-sub">ゲストプレイ中</div>
+          <div class="equipped-summary">
+            <div>装備中: <strong id="home-bey-name" style="color:var(--accent-blue);">プロトセイバー 3-60F</strong></div>
+            <div id="home-equipped-pills" style="margin-top:6px;"></div>
+            <div id="home-stat-inline" style="margin-top:8px; display:flex; gap:10px; flex-wrap:wrap; font-weight:700;"></div>
+          </div>
         </div>
 
-        <div class="home-account-sub" id="home-account-sub">
-          ゲストプレイ中 (RANK 1 / 🪙 500)
+        <div class="home-menu-buttons">
+          <button class="btn btn-battle" onclick="startMatchFlow()">⚔️ バトルに出る</button>
+          <button class="btn btn-custom" onclick="openScreen('custom')">🛠️ カスタマイズ</button>
+          <button class="btn btn-hangar" onclick="openScreen('hangar')">📦 ベイ倉庫</button>
+          <button class="btn btn-shop" onclick="openScreen('shop')">🛒 ショップ</button>
+          <button class="btn btn-gacha" onclick="pullNormalGacha()">🎰 ガチャ (500コイン)</button>
+          <button class="btn btn-index" onclick="openScreen('index')">📖 インデックス（図鑑）</button>
+          <button class="btn btn-account" onclick="openScreen('account')">🔐 ログイン / 登録</button>
         </div>
-
-        <div class="center-menu-grid">
-          <button class="btn btn-battle" onclick="startMatchFlow()">
-            ⚔️ バトル (CP)
-            <small>深い中央溝＆ロングギヤライド・バトル開始！</small>
-          </button>
-
-          <button class="btn btn-custom" onclick="openScreen('custom')">
-            🔧 ブレード組み立て
-            <small>所持パーツ＆横から見た図・回転方向</small>
-          </button>
-
-          <button class="btn btn-hangar" onclick="openScreen('hangar')">
-            📦 ベイ倉庫
-            <small>マイベイを8個までプリセット保存＆読込</small>
-          </button>
-
-          <button class="btn btn-shop" onclick="openScreen('shop')">
-            🛒 ショップ
-            <small>Bコインでパーツ＆ランチャー購入</small>
-          </button>
-
-          <button class="btn btn-gacha" onclick="openScreen('gacha')">
-            🎰 普通ガチャ
-            <small>1回 500 Bコイン</small>
-          </button>
-
-          <button class="btn btn-index" onclick="openScreen('index')">
-            📖 インデックス
-            <small>未所持含む全パーツのステータス図鑑</small>
-          </button>
-
-          <button class="btn btn-account" onclick="openScreen('account')">
-            👤 アカウント（ログイン・新規登録）
-            <small>ユーザー名とパスワードでデータ引き継ぎ</small>
-          </button>
-        </div>
-      </div>
-
-      <div class="bottom-spec-strip">
-        <div class="home-bey-title-wrap">
-          <span style="font-size:0.78rem; color:var(--text-sub); font-weight:bold;">現在のベイ:</span>
-          <span class="home-bey-name" id="home-bey-name">プロトセイバー 3-60F</span>
-        </div>
-        <div class="spec-pills" id="home-equipped-pills"></div>
-        <div class="stat-inline" id="home-stat-inline"></div>
       </div>
     </div>
 
-    <!-- 2. ブレード組み立て画面 -->
+    <!-- 2. カスタマイズ画面 -->
     <div id="screen-custom" class="screen">
-      <div class="sub-header">
-        <h2>🔧 ブレード組み立て（所持パーツのみ表示）</h2>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-hangar" style="padding:8px 14px; font-size:0.85rem; flex-direction:row;" onclick="openScreen('hangar')">📦 ベイ倉庫へ</button>
-          <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
+      <div class="panel-screen">
+        <div class="panel-header">
+          <div class="panel-title">🛠️ ベイカスタマイズ</div>
+          <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
         </div>
-      </div>
 
-      <div class="custom-top-panel">
         <div class="spin-selector-bar">
           <div>
-            <span style="font-weight:bold; font-size:0.95rem;">🌀 シュート回転方向:</span>
-            <span id="spin-direction-desc" style="font-size:0.8rem; color:var(--text-sub); margin-left:8px;"></span>
+            <div style="font-weight:900; font-size:0.95rem;">🌀 回転方向切り替え</div>
+            <div id="spin-direction-desc" style="font-size:0.8rem; color:#94a3b8; margin-top:2px;">現在: 右回転（時計回り）</div>
           </div>
-          <div class="spin-toggle-group">
-            <button id="btn-spin-right" class="spin-btn" onclick="setSpinDirection('right')">↻ 右回転 (みぎ)</button>
-            <button id="btn-spin-left" class="spin-btn" onclick="setSpinDirection('left')">↺ 左回転 (ひだり)</button>
+          <div class="spin-btn-group">
+            <button id="btn-spin-right" class="spin-btn active-right" onclick="setSpinDirection('right')">↻ 右回転</button>
+            <button id="btn-spin-left" class="spin-btn" onclick="setSpinDirection('left')">↺ 左回転</button>
           </div>
         </div>
 
-        <div class="sideview-box">
+        <div class="sideview-card">
           <div class="sideview-header">
-            <span>📐 横から見た図 (SIDE VIEW)</span>
-            <span id="sideview-summary" style="color:var(--accent-gold); font-size:0.75rem;"></span>
+            <span>📐 横から見た図（サイドビュー構成）</span>
+            <span id="sideview-summary" style="color:#7dd3fc;">プロトセイバー 3-60F</span>
           </div>
-          <canvas id="sideview-canvas" width="460" height="112"></canvas>
+          <canvas id="sideview-canvas" width="520" height="120"></canvas>
         </div>
-      </div>
 
-      <div class="tabs">
-        <button class="tab-btn active" onclick="switchCustomTab('blade', this)">① ブレード (形状変化)</button>
-        <button class="tab-btn" onclick="switchCustomTab('ratchet', this)">② ラチェット (形状変化)</button>
-        <button class="tab-btn" onclick="switchCustomTab('bit', this)">③ ビット (軸先変化)</button>
-        <button class="tab-btn" onclick="switchCustomTab('launcher', this)">🚀 ランチャー着せ替え</button>
-      </div>
+        <div class="category-tabs">
+          <button class="tab-btn active" onclick="switchCustomTab('blade', this)">ブレード</button>
+          <button class="tab-btn" onclick="switchCustomTab('ratchet', this)">ラチェット</button>
+          <button class="tab-btn" onclick="switchCustomTab('bit', this)">ビット</button>
+          <button class="tab-btn" onclick="switchCustomTab('launcher', this)">ランチャー</button>
+        </div>
 
-      <div class="items-grid" id="custom-items-grid"></div>
+        <div id="custom-items-grid" class="items-grid"></div>
+      </div>
     </div>
 
-    <!-- 3. ベイ倉庫（8プリセット保存＆読み込み）画面 -->
+    <!-- 3. ベイ倉庫画面 -->
     <div id="screen-hangar" class="screen">
-      <div class="sub-header">
-        <h2>📦 ベイ倉庫（プリセット8枠保存・読み込み）</h2>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div class="index-summary-box" id="hangar-slot-summary">保存済み: 0 / 8 枠</div>
-          <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
+      <div class="panel-screen">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">📦 ベイ倉庫（プリセット8枠）</div>
+            <div style="font-size:0.82rem; color:#94a3b8; margin-top:3px;">
+              現在の装備: <b id="hangar-now-name" style="color:#38bdf8;">プロトセイバー 3-60F</b>
+              <span id="hangar-now-detail"></span>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span id="hangar-slot-summary" class="own-badge yes">保存済み: 0 / 8 枠</span>
+            <button class="btn btn-hangar" style="padding:10px 14px; font-size:0.86rem;" onclick="saveCurrentToFirstEmptySlot()">＋ 空き枠に保存</button>
+            <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
+          </div>
         </div>
-      </div>
 
-      <div class="current-bey-banner" id="hangar-current-bey">
-        <div>
-          <span style="color:var(--text-sub); font-weight:bold;">いま装備中のベイ:</span>
-          <b id="hangar-now-name" style="color:var(--accent-gold); margin-left:6px; font-size:1rem;">-</b>
-          <span id="hangar-now-detail" style="color:#cbd5e1; margin-left:10px; font-size:0.8rem;"></span>
-        </div>
-        <button class="btn btn-hangar" style="padding:8px 14px; font-size:0.84rem; flex-direction:row;" onclick="saveCurrentToFirstEmptySlot()">
-          ＋ 空き枠に今のベイを保存
-        </button>
+        <div id="hangar-presets-grid" class="items-grid"></div>
       </div>
-
-      <div class="preset-grid" id="hangar-presets-grid"></div>
     </div>
 
     <!-- 4. ショップ画面 -->
     <div id="screen-shop" class="screen">
-      <div class="sub-header">
-        <h2>🛒 ショップ（Bコインで購入）</h2>
-        <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
-      </div>
-
-      <div class="tabs">
-        <button class="tab-btn active" onclick="switchShopTab('blade', this)">ブレード</button>
-        <button class="tab-btn" onclick="switchShopTab('ratchet', this)">ラチェット</button>
-        <button class="tab-btn" onclick="switchShopTab('bit', this)">ビット</button>
-        <button class="tab-btn" onclick="switchShopTab('launcher', this)">🚀 ランチャー</button>
-      </div>
-
-      <div class="items-grid" id="shop-items-grid"></div>
-    </div>
-
-    <!-- 5. ガチャ画面 -->
-    <div id="screen-gacha" class="screen">
-      <div class="sub-header">
-        <h2>🎰 ガチャ</h2>
-        <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
-      </div>
-
-      <div class="gacha-container">
-        <div class="gacha-banners">
-          <div class="gacha-box normal">
-            <div>
-              <span style="background:var(--accent-green); color:#000; font-size:0.75rem; font-weight:bold; padding:3px 8px; border-radius:4px;">開催中</span>
-              <h3 style="margin-top:10px; font-size:1.3rem;">普通ガチャ</h3>
-              <p style="font-size:0.85rem; color:var(--text-sub); margin-top:6px;">
-                登録パーツからランダム排出！<br>
-                (所持済みは250 Bコイン還元)
-              </p>
-            </div>
-            <button class="btn btn-gacha" onclick="pullNormalGacha()">
-              1回引く (500 Bコイン)
-            </button>
-          </div>
-
-          <div class="gacha-box locked">
-            <div>
-              <span style="background:#475569; color:#fff; font-size:0.75rem; font-weight:bold; padding:3px 8px; border-radius:4px;">準備中</span>
-              <h3 style="margin-top:10px; font-size:1.3rem;">ゴールドガチャ</h3>
-              <p style="font-size:0.85rem; color:var(--text-sub); margin-top:6px;">今後のアプデで追加予定</p>
-            </div>
-            <button class="btn btn-locked" disabled>ロック中</button>
-          </div>
-
-          <div class="gacha-box locked">
-            <div>
-              <span style="background:#475569; color:#fff; font-size:0.75rem; font-weight:bold; padding:3px 8px; border-radius:4px;">準備中</span>
-              <h3 style="margin-top:10px; font-size:1.3rem;">プレミアムガチャ</h3>
-              <p style="font-size:0.85rem; color:var(--text-sub); margin-top:6px;">今後のアプデで追加予定</p>
-            </div>
-            <button class="btn btn-locked" disabled>ロック中</button>
-          </div>
+      <div class="panel-screen">
+        <div class="panel-header">
+          <div class="panel-title">🛒 パーツショップ</div>
+          <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
         </div>
+
+        <div class="category-tabs">
+          <button class="tab-btn active" onclick="switchShopTab('blade', this)">ブレード</button>
+          <button class="tab-btn" onclick="switchShopTab('ratchet', this)">ラチェット</button>
+          <button class="tab-btn" onclick="switchShopTab('bit', this)">ビット</button>
+          <button class="tab-btn" onclick="switchShopTab('launcher', this)">ランチャー</button>
+        </div>
+
+        <div id="shop-items-grid" class="items-grid"></div>
       </div>
     </div>
 
-    <!-- 6. インデックス（パーツ図鑑）画面 -->
+    <!-- 5. インデックス（図鑑）画面 -->
     <div id="screen-index" class="screen">
-      <div class="sub-header">
-        <h2>📖 パーツインデックス（未所持も全詳細表示）</h2>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div class="index-summary-box" id="index-collection-summary">収集率: 0 / 0</div>
-          <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
+      <div class="panel-screen">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">📖 インデックス（全パーツ図鑑）</div>
+            <div id="index-collection-summary" style="font-size:0.82rem; color:#94a3b8; margin-top:3px;">全体収集率: 0 / 0</div>
+          </div>
+          <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
         </div>
-      </div>
 
-      <div class="tabs">
-        <button class="tab-btn active" onclick="switchIndexTab('blade', this)">ブレード</button>
-        <button class="tab-btn" onclick="switchIndexTab('ratchet', this)">ラチェット</button>
-        <button class="tab-btn" onclick="switchIndexTab('bit', this)">ビット</button>
-        <button class="tab-btn" onclick="switchIndexTab('launcher', this)">🚀 ランチャー</button>
-      </div>
+        <div class="category-tabs">
+          <button class="tab-btn active" onclick="switchIndexTab('blade', this)">ブレード</button>
+          <button class="tab-btn" onclick="switchIndexTab('ratchet', this)">ラチェット</button>
+          <button class="tab-btn" onclick="switchIndexTab('bit', this)">ビット</button>
+          <button class="tab-btn" onclick="switchIndexTab('launcher', this)">ランチャー</button>
+        </div>
 
-      <div class="items-grid" id="index-items-grid"></div>
+        <div id="index-items-grid" class="items-grid"></div>
+      </div>
     </div>
 
-    <!-- 7. ふつうのアカウントフォーム画面 -->
+    <!-- 6. アカウント画面 -->
     <div id="screen-account" class="screen">
-      <div class="sub-header">
-        <h2>👤 アカウント</h2>
-        <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
-      </div>
-
-      <div class="auth-container">
-        <div id="auth-logged-in-view" class="logged-in-card" style="display:none;">
-          <div style="font-size:0.78rem; color:var(--accent-green); font-weight:bold;">● ログイン中</div>
-          <div style="font-size:1.35rem; font-weight:900; color:var(--accent-gold);" id="acc-current-name">-</div>
-          <div style="font-size:0.84rem; color:#e2e8f0; line-height:1.6;" id="acc-current-stats">-</div>
-          <button class="btn btn-back" style="margin-top:8px; width:100%;" onclick="logoutAccount()">
-            🚪 ログアウト（ゲストに戻る）
-          </button>
+      <div class="panel-screen">
+        <div class="panel-header">
+          <div class="panel-title">🔐 アカウントログイン / 新規登録</div>
+          <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
         </div>
 
-        <form id="auth-form-view" onsubmit="handleAuthSubmit(event)" style="display:flex; flex-direction:column; gap:14px;">
-          <div class="auth-mode-tabs">
-            <button type="button" id="tab-auth-login" class="auth-mode-btn active" onclick="switchAuthMode('login')">ログイン</button>
-            <button type="button" id="tab-auth-register" class="auth-mode-btn" onclick="switchAuthMode('register')">新規登録</button>
+        <div class="auth-card">
+          <div id="auth-logged-in-view" style="display:none; flex-direction:column; gap:14px;">
+            <div style="font-size:0.9rem; color:#94a3b8;">現在ログイン中のアカウント</div>
+            <div style="font-size:1.45rem; font-weight:900; color:#38bdf8;" id="acc-current-name">-</div>
+            <div id="acc-current-stats" style="font-size:0.86rem; color:#cbd5e1; line-height:1.7; background:rgba(2,6,23,0.55); padding:12px 14px; border-radius:12px;"></div>
+            <button class="btn btn-back" style="width:100%;" onclick="logoutAccount()">🚪 ログアウトする</button>
           </div>
 
-          <p id="auth-mode-desc" class="item-stats-mini">
-            登録済みのユーザー名とパスワードを入力してセーブデータを読み込むで。
-          </p>
+          <div id="auth-form-view" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="auth-mode-tabs">
+              <button type="button" id="tab-auth-login" class="tab-btn active" onclick="switchAuthMode('login')">ログイン</button>
+              <button type="button" id="tab-auth-register" class="tab-btn" onclick="switchAuthMode('register')">新規登録</button>
+            </div>
 
-          <div class="auth-field">
-            <label for="auth-username">ユーザー名</label>
-            <input id="auth-username" class="auth-input" type="text" maxlength="20" placeholder="ユーザー名を入力" required autocomplete="username" />
+            <div id="auth-mode-desc" style="font-size:0.84rem; color:#94a3b8; line-height:1.5;">
+              登録済みのユーザー名とパスワードを入力してセーブデータを読み込むで。
+            </div>
+
+            <form onsubmit="handleAuthSubmit(event)" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="auth-field">
+                <label for="auth-username">ユーザー名</label>
+                <input type="text" id="auth-username" maxlength="20" placeholder="例: kakeru_x" autocomplete="username" required />
+              </div>
+
+              <div class="auth-field">
+                <label for="auth-password">パスワード</label>
+                <input type="password" id="auth-password" maxlength="64" placeholder="4文字以上" autocomplete="current-password" required />
+              </div>
+
+              <div id="auth-status-msg" class="auth-status-msg"></div>
+
+              <button type="submit" id="auth-submit-btn" class="btn btn-account" style="width:100%; margin-top:4px;">ログインする</button>
+            </form>
           </div>
-
-          <div class="auth-field">
-            <label for="auth-password">パスワード</label>
-            <input id="auth-password" class="auth-input" type="password" maxlength="40" placeholder="パスワードを入力" required autocomplete="current-password" />
-          </div>
-
-          <div id="auth-status-msg" class="auth-status-msg"></div>
-
-          <button type="submit" id="auth-submit-btn" class="btn btn-battle" style="width:100%; padding:13px; font-size:1.05rem;">
-            ログインする
-          </button>
-        </form>
+        </div>
       </div>
     </div>
 
-    <!-- 8. バトル画面 -->
+    <!-- 7. バトルHUD -->
     <div id="screen-battle" class="screen">
-      <div class="battle-hud-top">
-        <div class="fighter-hud player">
-          <div style="display:flex; justify-content:space-between; font-weight:bold;">
-            <span style="color:var(--accent-cyan);" id="hud-p-label">YOU (右回転)</span>
-            <span id="hud-p-score-text">0 / 4 pt</span>
+      <div class="battle-hud">
+        <div class="battle-top-bar">
+          <div class="fighter-card player">
+            <div class="fighter-name" id="hud-p-label">YOU</div>
+            <div class="fighter-bey" id="hud-p-beyname">-</div>
+            <div class="gauge-label"><span>SPIN</span><span id="hud-p-spin-val">100%</span></div>
+            <div class="gauge-track"><div id="hud-p-spin-bar" class="gauge-fill-spin" style="width:100%;"></div></div>
+            <div class="gauge-label"><span>BURST</span><span id="hud-p-burst-val">0%</span></div>
+            <div class="gauge-track"><div id="hud-p-burst-bar" class="gauge-fill-burst" style="width:0%;"></div></div>
+            <div class="gauge-label"><span>OVERLOAD (下ぶっ飛び)</span><span id="hud-p-load-val">0%</span></div>
+            <div class="gauge-track"><div id="hud-p-load-bar" class="gauge-fill-load" style="width:0%;"></div></div>
           </div>
-          <div class="score-dots" id="hud-p-dots">
-            <div class="score-dot"></div><div class="score-dot"></div><div class="score-dot"></div><div class="score-dot"></div>
+
+          <div class="score-center-box">
+            <div class="round-label" id="hud-round-text">ROUND 1</div>
+            <div class="score-row">
+              <span id="hud-p-score-text" style="color:var(--accent-blue);">0 / 4 pt</span>
+              <span style="color:var(--text-muted); font-size:0.9rem;">VS</span>
+              <span id="hud-c-score-text" style="color:var(--accent-red);">0 / 4 pt</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; gap:18px; margin-top:4px;">
+              <div class="score-dots" id="hud-p-dots">
+                <span class="score-dot"></span><span class="score-dot"></span><span class="score-dot"></span><span class="score-dot"></span>
+              </div>
+              <div class="score-dots" id="hud-c-dots">
+                <span class="score-dot"></span><span class="score-dot"></span><span class="score-dot"></span><span class="score-dot"></span>
+              </div>
+            </div>
           </div>
-          <div style="font-size:0.78rem; color:var(--text-sub);" id="hud-p-beyname">-</div>
-          <div class="gauge-wrap">
-            <div class="gauge-label"><span>回転力 (スタミナ)</span><span id="hud-p-spin-val">100%</span></div>
-            <div class="gauge-bg"><div class="gauge-spin" id="hud-p-spin-bar"></div></div>
-          </div>
-          <div class="gauge-wrap">
-            <div class="gauge-label"><span>バースト危険度</span><span id="hud-p-burst-val">0%</span></div>
-            <div class="gauge-bg"><div class="gauge-burst" id="hud-p-burst-bar"></div></div>
-          </div>
-          <div class="gauge-wrap">
-            <div class="gauge-label"><span style="color:#ffab40;">高負荷ぶっ飛びゲージ</span><span id="hud-p-load-val">0%</span></div>
-            <div class="gauge-bg"><div class="gauge-load" id="hud-p-load-bar"></div></div>
+
+          <div class="fighter-card cpu">
+            <div class="fighter-name" id="hud-c-name">CP (赤)</div>
+            <div class="fighter-bey" id="hud-c-beyname">-</div>
+            <div class="gauge-label"><span>SPIN</span><span id="hud-c-spin-val">100%</span></div>
+            <div class="gauge-track"><div id="hud-c-spin-bar" class="gauge-fill-spin" style="width:100%;"></div></div>
+            <div class="gauge-label"><span>BURST</span><span id="hud-c-burst-val">0%</span></div>
+            <div class="gauge-track"><div id="hud-c-burst-bar" class="gauge-fill-burst" style="width:0%;"></div></div>
+            <div class="gauge-label"><span>OVERLOAD (下ぶっ飛び)</span><span id="hud-c-load-val">0%</span></div>
+            <div class="gauge-track"><div id="hud-c-load-bar" class="gauge-fill-load" style="width:0%;"></div></div>
           </div>
         </div>
 
-        <div style="text-align:center;">
-          <div style="background:rgba(10,16,30,0.88); border:1px solid var(--accent-green); padding:8px 18px; border-radius:10px;">
-            <div style="font-size:0.72rem; color:var(--accent-green);">WIDE XTREME T-STADIUM</div>
-            <div style="font-size:1.2rem; font-weight:900;" id="hud-round-text">ROUND 1</div>
+        <div class="battle-bottom-bar">
+          <div class="stadium-legend">
+            <span style="color:#00e676;">● 緑ギア (上三角→中心へ / 横→加速押し出し)</span>
+            <span style="color:#ff1744;">■ 赤: エクストリーム (3pt)</span>
+            <span style="color:#ffe500;">■ 黄: オーバー (2pt)</span>
+            <span style="color:#ff9100;">⚡ 高負荷100%で下へぶっ飛び</span>
           </div>
-          <div class="finish-legend">
-            <span>スピン: <b>1PT</b></span>
-            <span>バースト: <b>2PT</b></span>
-            <span style="color:#facc15;">黄オーバー: <b>2PT</b></span>
-            <span style="color:#ff5252;">赤エクストリーム: <b>3PT</b></span>
-          </div>
-        </div>
-
-        <div class="fighter-hud cpu">
-          <div style="display:flex; justify-content:space-between; font-weight:bold;">
-            <span style="color:var(--accent-red);" id="hud-c-name">CP Lv.1 (赤)</span>
-            <span id="hud-c-score-text">0 / 4 pt</span>
-          </div>
-          <div class="score-dots" id="hud-c-dots">
-            <div class="score-dot"></div><div class="score-dot"></div><div class="score-dot"></div><div class="score-dot"></div>
-          </div>
-          <div style="font-size:0.78rem; color:var(--text-sub);" id="hud-c-beyname">-</div>
-          <div class="gauge-wrap">
-            <div class="gauge-label"><span>回転力 (スタミナ)</span><span id="hud-c-spin-val">100%</span></div>
-            <div class="gauge-bg"><div class="gauge-spin" id="hud-c-spin-bar" style="background:var(--accent-red);"></div></div>
-          </div>
-          <div class="gauge-wrap">
-            <div class="gauge-label"><span>バースト危険度</span><span id="hud-c-burst-val">0%</span></div>
-            <div class="gauge-bg"><div class="gauge-burst" id="hud-c-burst-bar"></div></div>
-          </div>
-          <div class="gauge-wrap">
-            <div class="gauge-label"><span style="color:#ffab40;">高負荷ぶっ飛びゲージ</span><span id="hud-c-load-val">0%</span></div>
-            <div class="gauge-bg"><div class="gauge-load" id="hud-c-load-bar"></div></div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-back" onclick="toggleCameraMode()">📷 視点切替</button>
+            <button class="btn btn-back" onclick="abortBattle()">🏳️ 棄権</button>
           </div>
         </div>
-      </div>
-
-      <div class="battle-bottom-bar interactive">
-        <button class="btn btn-back" onclick="abortBattle()">🏳️ バトル中断</button>
-        <button class="btn btn-back" onclick="toggleCameraMode()">🎥 カメラ切替</button>
       </div>
     </div>
   </div>
+
+  <!-- バトルバナー -->
+  <div id="battle-banner" class="battle-banner">BATTLE START!</div>
 
   <!-- シュートタイミングオーバーレイ -->
   <div id="shoot-overlay" onclick="lockShootPower()">
-    <div class="countdown-text" id="shoot-countdown">レディ…セット！</div>
+    <div id="shoot-countdown" class="shoot-countdown">レディ…セット！</div>
     <div class="launcher-stage">
-      <div class="sweet-spot-guide" title="ここに近いほどMAXパワー！"></div>
-      <div class="launcher-body-shape" id="shoot-launcher-body">
-        <div class="launcher-hole"></div>
-      </div>
-      <div class="launcher-cord" id="launcher-cord"></div>
-      <div class="launcher-handle" id="launcher-handle">引手</div>
+      <div id="shoot-launcher-body" class="launcher-body">LAUNCHER</div>
+      <div id="launcher-cord" class="launcher-cord" style="width:220px;"></div>
+      <div id="launcher-handle" class="launcher-handle"></div>
     </div>
-    <div class="shoot-hint" id="shoot-hint-text">
-      「3・2・1」の間に画面クリック（またはスペースキー）でシュートパワー決定！<br>
-      <span style="color:var(--accent-gold); font-weight:bold;">持ち手がランチャー本体に一番近い瞬間</span>が最強！
+    <div id="shoot-hint-text" class="shoot-hint">クリック / タップ / <b>Spaceキー</b> でワインダーをロック！</div>
+  </div>
+
+  <!-- ガチャ結果モーダル -->
+  <div id="gacha-result-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:6px;">🎰 ガチャ結果</div>
+      <span id="gacha-res-rarity" class="rarity rarity-SR">SR</span>
+      <div id="gacha-res-name" class="modal-title" style="margin-top:10px;">パーツ名</div>
+      <div id="gacha-res-type" style="color:#cbd5e1; font-size:0.9rem;">カテゴリー</div>
+      <div id="gacha-res-extra" class="modal-reward">NEW!</div>
+      <button class="btn btn-custom" style="width:100%;" onclick="closeGachaModal()">OK</button>
     </div>
   </div>
 
-  <div id="battle-banner">V-GEAR CENTER PUSH!!</div>
-
-  <div id="gacha-result-modal" onclick="closeGachaModal()">
-    <div class="gacha-result-card" onclick="event.stopPropagation()">
-      <div style="font-size:0.9rem; color:var(--accent-gold); font-weight:bold;">🎉 ガチャ結果 🎉</div>
-      <div id="gacha-res-rarity" class="rarity rarity-SR" style="margin:12px auto;">SR</div>
-      <h3 id="gacha-res-name" style="font-size:1.5rem; margin-bottom:8px;">パーツ名</h3>
-      <p id="gacha-res-type" style="color:var(--text-sub); font-size:0.9rem; margin-bottom:12px;">種類</p>
-      <div id="gacha-res-extra" style="color:var(--accent-green); font-weight:bold; font-size:0.9rem; margin-bottom:18px;"></div>
-      <button class="btn btn-battle" style="width:100%; padding:12px; font-size:1rem;" onclick="closeGachaModal()">OK!</button>
-    </div>
-  </div>
-
-  <div id="match-result-modal">
-    <div class="result-box">
-      <h2 id="res-title" style="font-size:2rem; margin-bottom:10px; color:var(--accent-gold);">VICTORY!</h2>
-      <p id="res-desc" style="color:var(--text-sub); margin-bottom:18px;">4 - 2 で勝利！</p>
+  <!-- 試合結果モーダル -->
+  <div id="match-result-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="res-title" class="modal-title">VICTORY!!</div>
+      <div id="res-desc" style="color:#cbd5e1; font-size:1rem;">4 - 2 で勝利！</div>
       <div style="background:#0f172a; padding:14px; border-radius:10px; margin-bottom:20px;">
         <div style="font-size:0.9rem; color:var(--text-sub);">獲得報酬</div>
         <div id="res-reward" style="font-size:1.3rem; font-weight:bold; color:var(--accent-gold); margin-top:4px;">+300 Bコイン</div>
@@ -1487,7 +1272,6 @@
       <button class="btn btn-battle" style="width:100%; padding:14px; font-size:1.1rem;" onclick="finishMatchAndReturn()">ホームへ戻る</button>
     </div>
   </div>
-
 <script>
 /* =========================================================================
    0. Web Audio API 効果音＆BGMシステム
@@ -2704,7 +2488,7 @@ function jumpToShopTab(cat) {
 }
 
 /* =========================================================================
-   7. Three.js ワイドスタジアム（下3ゾーン縮小＆手前調整済み）＆リアル造形ベイ
+   7. Three.js ワイドスタジアム＆リアル造形ベイ
    ========================================================================= */
 let scene, camera, renderer;
 let stadiumGroup, gearRingMesh;
@@ -3281,7 +3065,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* =========================================================================
-   9. バトルロジック（高負荷ぶっ飛び演出＆下方向弾き飛び追加）
+   9. バトルロジック
    ========================================================================= */
 const battleState = {
   mode: 'preview',
@@ -3410,6 +3194,8 @@ function spawnFighters(playerPower) {
     maxLoad: 100,
     flyingDown: false,
     flyTimer: 0,
+    forceCenterPush: false,
+    forceCenterTimer: 0,
     gearCooldown: 0,
     gearPhase: 'none',
     gearTimer: 0,
@@ -3432,6 +3218,8 @@ function spawnFighters(playerPower) {
     maxLoad: 100,
     flyingDown: false,
     flyTimer: 0,
+    forceCenterPush: false,
+    forceCenterTimer: 0,
     gearCooldown: 0,
     gearPhase: 'none',
     gearTimer: 0,
@@ -3450,7 +3238,7 @@ function showBattleBanner(text) {
 }
 
 function triggerDownwardFlyOut(victimObj, winnerKey, idx) {
-  if (victimObj.flyingDown) return;
+  if (victimObj.flyingDown || victimObj.forceCenterPush) return;
   victimObj.flyingDown = true;
   victimObj.gearPhase = 'none';
   victimObj.flyTimer = 0.85;
@@ -3466,7 +3254,7 @@ function triggerDownwardFlyOut(victimObj, winnerKey, idx) {
 
   setTimeout(() => {
     if (battleState.mode !== 'fighting') return;
-    const isCenter = Math.abs(victimObj.pos.x) < 2.2;
+    const isCenter = Math.abs(victimObj.pos.x) < 1.35;
     if (isCenter) {
       endRound(winnerKey, '高負荷ぶっ飛びエクストリーム', 3);
     } else {
@@ -3518,21 +3306,60 @@ function updateBattlePhysics(dt) {
     const distFromCenter = f.pos.length();
     const inCenterGroove = distFromCenter >= 0.85 && distFromCenter <= 1.85;
 
-    const nearTopVProtrusion = (!f.flyingDown && f.pos.z < -2.5 && Math.abs(f.pos.x) < 1.9 && distFromCenter >= 3.8 && distFromCenter <= 6.0);
-    const onOuterGear = (!f.flyingDown && distFromCenter >= 5.25 && distFromCenter <= 6.15);
+    const nearTopVProtrusion = (
+      !f.flyingDown &&
+      !f.forceCenterPush &&
+      f.pos.z < -2.2 &&
+      Math.abs(f.pos.x) < 2.2 &&
+      distFromCenter >= 3.4 &&
+      distFromCenter <= 6.2
+    );
 
-    if ((nearTopVProtrusion || onOuterGear) && f.gearCooldown <= 0 && f.gearPhase === 'none') {
+    if (nearTopVProtrusion) {
+      f.forceCenterPush = true;
+      f.forceCenterTimer = 1.6;
+      f.gearPhase = 'none';
+      f.gearCooldown = 2.6;
+      f.gearSafeTimer = 1.8;
+      spawnSparks(f.pos, 0x00e676, 14);
+      SoundEngine.playGearPush();
+      showBattleBanner(idx === 0 ? '🔺 V-TRIANGLE FORCE CENTER!!' : '🔺 CP: V-TRIANGLE FORCE CENTER!');
+    }
+
+    if (f.forceCenterPush) {
+      f.forceCenterTimer -= dt;
+      const toOrigin = new THREE.Vector3(-f.pos.x, 0, -f.pos.z);
+      const distToOrigin = toOrigin.length();
+
+      if (distToOrigin <= 0.45 || f.forceCenterTimer <= 0) {
+        f.forceCenterPush = false;
+        f.pos.set(0, 0, 0);
+        f.vel.multiplyScalar(0.35);
+      } else {
+        const dirToOrigin = toOrigin.normalize();
+        const pushSpeed = Math.max(13.5, 11.0 * f.stats.gearBoost);
+        f.vel.copy(dirToOrigin.multiplyScalar(pushSpeed));
+        f.pos.addScaledVector(f.vel, dt);
+      }
+
+      const spinRatio = Math.max(0, f.spin / f.maxSpin);
+      const surfaceY = getBowlHeight(f.pos.length());
+      f.mesh.position.set(f.pos.x, surfaceY, f.pos.z);
+      f.mesh.rotation.y += f.spinSign * (20 + 52 * spinRatio) * dt;
+      f.mesh.rotation.z = 0;
+      return;
+    }
+
+    const onOuterGear = (!f.flyingDown && f.pos.z >= -2.2 && distFromCenter >= 5.25 && distFromCenter <= 6.15);
+
+    if (onOuterGear && f.gearCooldown <= 0 && f.gearPhase === 'none') {
       f.gearCooldown = 2.8;
       f.gearPhase = 'ride';
-      f.gearTimer = nearTopVProtrusion ? 0.95 : 1.15;
+      f.gearTimer = 1.15;
       f.gearSafeTimer = 1.15;
       spawnSparks(f.pos, 0x00e676, 8);
       SoundEngine.playGearPush();
-      showBattleBanner(
-        nearTopVProtrusion
-          ? (idx === 0 ? '⚡ YOU: LONG V-GEAR RIDE!!' : '🔥 CP: LONG V-GEAR RIDE!')
-          : (idx === 0 ? '⚡ YOU: LONG GEAR RIDE!!' : '🔥 CP: LONG GEAR RIDE!')
-      );
+      showBattleBanner(idx === 0 ? '⚡ YOU: LONG GEAR RIDE!!' : '🔥 CP: LONG GEAR RIDE!');
     }
 
     if (f.flyingDown) {
@@ -3580,14 +3407,13 @@ function updateBattlePhysics(dt) {
       f.vel.addScaledVector(tangent, 2.6 * f.stats.speed * dt);
     }
 
-    if (f.pos.z > 3.6 && f.gearPhase === 'none') {
-      const xtremeTarget = new THREE.Vector3(POCKET_ZONES.xtreme.x, 0, POCKET_ZONES.xtreme.z);
+    if (f.pos.z > 4.5 && f.gearPhase === 'none') {
       const leftOverTarget = new THREE.Vector3(POCKET_ZONES.leftOver.x, 0, POCKET_ZONES.leftOver.z);
       const rightOverTarget = new THREE.Vector3(POCKET_ZONES.rightOver.x, 0, POCKET_ZONES.rightOver.z);
 
       let nearestTarget = null;
-      let nearestDist = 1.85;
-      [xtremeTarget, leftOverTarget, rightOverTarget].forEach(t => {
+      let nearestDist = 1.45;
+      [leftOverTarget, rightOverTarget].forEach(t => {
         const d = f.pos.distanceTo(t);
         if (d < nearestDist) {
           nearestDist = d;
@@ -3597,7 +3423,7 @@ function updateBattlePhysics(dt) {
 
       if (nearestTarget) {
         const pullDir = nearestTarget.clone().sub(f.pos).normalize();
-        f.vel.addScaledVector(pullDir, 7.5 * dt);
+        f.vel.addScaledVector(pullDir, 5.5 * dt);
       }
     }
 
@@ -3611,13 +3437,21 @@ function updateBattlePhysics(dt) {
       const isGearProtected = (f.gearPhase !== 'none') || (f.gearSafeTimer > 0);
       const speedMag = f.vel.length();
 
-      if (!isGearProtected && f.pos.z > 4.6 && speedMag > 2.2) {
-        if (Math.abs(f.pos.x - POCKET_ZONES.xtreme.x) < 1.55) {
+      if (!isGearProtected && speedMag > 2.6) {
+        if (
+          f.pos.z > 5.85 &&
+          Math.abs(f.pos.x - POCKET_ZONES.xtreme.x) < 1.15 &&
+          f.vel.z > 1.8
+        ) {
           endRound(idx === 0 ? 'cpu' : 'player', 'エクストリームフィニッシュ', 3);
           return;
-        } else if (
-          Math.abs(f.pos.x - POCKET_ZONES.leftOver.x) < 1.45 ||
-          Math.abs(f.pos.x - POCKET_ZONES.rightOver.x) < 1.45
+        }
+        if (
+          f.pos.z > 5.05 &&
+          (
+            Math.abs(f.pos.x - POCKET_ZONES.leftOver.x) < 1.25 ||
+            Math.abs(f.pos.x - POCKET_ZONES.rightOver.x) < 1.25
+          )
         ) {
           endRound(idx === 0 ? 'cpu' : 'player', 'オーバーフィニッシュ', 2);
           return;
@@ -3657,8 +3491,13 @@ function updateBattlePhysics(dt) {
   if (dist < minDist && dist > 0.001) {
     const normal = diff.clone().normalize();
     const overlap = minDist - dist;
-    playerBeyObj.pos.addScaledVector(normal, -overlap * 0.5);
-    cpuBeyObj.pos.addScaledVector(normal, overlap * 0.5);
+
+    if (!playerBeyObj.forceCenterPush) {
+      playerBeyObj.pos.addScaledVector(normal, -overlap * 0.5);
+    }
+    if (!cpuBeyObj.forceCenterPush) {
+      cpuBeyObj.pos.addScaledVector(normal, overlap * 0.5);
+    }
 
     if (battleState.hitCooldown <= 0) {
       battleState.hitCooldown = 0.2;
@@ -3673,8 +3512,12 @@ function updateBattlePhysics(dt) {
       const pKnockback = impact * (0.65 + (cpuBeyObj.stats.atk / Math.max(20, playerBeyObj.stats.def)) * 0.35);
       const cKnockback = impact * (0.95 + (playerBeyObj.stats.atk / Math.max(18, cpuBeyObj.stats.def)) * 0.58) * playerBeyObj.critMult;
 
-      playerBeyObj.vel.addScaledVector(normal, -pKnockback);
-      cpuBeyObj.vel.addScaledVector(normal, cKnockback);
+      if (!playerBeyObj.forceCenterPush) {
+        playerBeyObj.vel.addScaledVector(normal, -pKnockback);
+      }
+      if (!cpuBeyObj.forceCenterPush) {
+        cpuBeyObj.vel.addScaledVector(normal, cKnockback);
+      }
 
       const dmgToP = impact * (cpuBeyObj.stats.atk * 0.12);
       const dmgToC = impact * (playerBeyObj.stats.atk * 0.22) * playerBeyObj.critMult;
@@ -3688,15 +3531,19 @@ function updateBattlePhysics(dt) {
       const loadGainP = impact * (cpuBeyObj.stats.atk / Math.max(18, playerBeyObj.stats.def)) * 1.45;
       const loadGainC = impact * (playerBeyObj.stats.atk / Math.max(16, cpuBeyObj.stats.def)) * 1.65 * playerBeyObj.critMult;
 
-      playerBeyObj.loadGauge = Math.min(playerBeyObj.maxLoad, playerBeyObj.loadGauge + loadGainP);
-      cpuBeyObj.loadGauge = Math.min(cpuBeyObj.maxLoad, cpuBeyObj.loadGauge + loadGainC);
+      if (!playerBeyObj.forceCenterPush) {
+        playerBeyObj.loadGauge = Math.min(playerBeyObj.maxLoad, playerBeyObj.loadGauge + loadGainP);
+      }
+      if (!cpuBeyObj.forceCenterPush) {
+        cpuBeyObj.loadGauge = Math.min(cpuBeyObj.maxLoad, cpuBeyObj.loadGauge + loadGainC);
+      }
 
-      if (playerBeyObj.loadGauge >= playerBeyObj.maxLoad) {
+      if (!playerBeyObj.forceCenterPush && playerBeyObj.loadGauge >= playerBeyObj.maxLoad) {
         triggerDownwardFlyOut(playerBeyObj, 'cpu', 0);
         updateBattleGaugesHUD();
         return;
       }
-      if (cpuBeyObj.loadGauge >= cpuBeyObj.maxLoad) {
+      if (!cpuBeyObj.forceCenterPush && cpuBeyObj.loadGauge >= cpuBeyObj.maxLoad) {
         triggerDownwardFlyOut(cpuBeyObj, 'player', 1);
         updateBattleGaugesHUD();
         return;
