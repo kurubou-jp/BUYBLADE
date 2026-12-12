@@ -580,81 +580,107 @@
       font-size: 0.85rem;
     }
 
-    .account-layout {
-      max-width: 1120px;
+    /* ふつうのアカウントフォームUI */
+    .auth-container {
+      max-width: 480px;
       width: 100%;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: 1fr 1.2fr;
-      gap: 16px;
-    }
-
-    @media (max-width: 820px) {
-      .account-layout {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .account-panel {
+      margin: 8px auto;
       background: var(--panel-bg);
       border: 1px solid var(--panel-border);
-      border-radius: 14px;
-      padding: 18px;
+      border-radius: 16px;
+      padding: 24px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
 
-    .account-input-row {
+    .auth-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: rgba(6, 10, 19, 0.9);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      gap: 4px;
+    }
+
+    .auth-mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .auth-mode-btn.active {
+      background: var(--accent-cyan);
+      color: #041018;
+    }
+
+    .auth-field {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 6px;
     }
 
-    .account-input {
-      flex: 1;
-      min-width: 180px;
-      background: rgba(6, 10, 19, 0.92);
+    .auth-field label {
+      font-size: 0.82rem;
+      font-weight: bold;
+      color: #cbd5e1;
+    }
+
+    .auth-input {
+      width: 100%;
+      background: rgba(6, 10, 19, 0.95);
       border: 1px solid rgba(56, 189, 248, 0.45);
       color: #fff;
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      user-select: text;
+      outline: none;
+    }
+
+    .auth-input:focus {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 0 2px rgba(0, 230, 118, 0.2);
+    }
+
+    .auth-status-msg {
+      font-size: 0.84rem;
+      font-weight: bold;
       padding: 10px 12px;
       border-radius: 8px;
-      font-size: 0.92rem;
-      user-select: text;
+      display: none;
     }
 
-    .db-badge {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 800;
+    .auth-status-msg.error {
+      display: block;
+      background: rgba(255, 61, 0, 0.16);
+      border: 1px solid rgba(255, 61, 0, 0.5);
+      color: #ff8a80;
+    }
+
+    .auth-status-msg.success {
+      display: block;
       background: rgba(0, 230, 118, 0.16);
+      border: 1px solid rgba(0, 230, 118, 0.5);
       color: var(--accent-green);
-      border: 1px solid rgba(0, 230, 118, 0.4);
     }
 
-    .account-list {
+    .logged-in-card {
+      background: rgba(6, 10, 19, 0.88);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      border-radius: 12px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-    }
-
-    .account-item-card {
-      background: rgba(6, 10, 19, 0.82);
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      border-radius: 10px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .account-item-card.active-acc {
-      border-color: var(--accent-green);
-      box-shadow: 0 0 10px rgba(0, 230, 118, 0.2);
+      gap: 8px;
     }
 
     .item-card {
@@ -1074,7 +1100,7 @@
         ✨ 効果: ON
       </button>
       <button class="account-chip-btn" onclick="openScreen('account')">
-        👤 <span id="ui-account-name">ゲストブレーダー</span>
+        👤 <span id="ui-account-name">ゲスト</span>
       </button>
     </div>
 
@@ -1107,7 +1133,7 @@
         </div>
 
         <div class="home-account-sub" id="home-account-sub">
-          現在のアカウント: ゲストブレーダー (RANK 1 / 🪙 500)
+          ゲストプレイ中 (RANK 1 / 🪙 500)
         </div>
 
         <div class="center-menu-grid">
@@ -1142,8 +1168,8 @@
           </button>
 
           <button class="btn btn-account" onclick="openScreen('account')">
-            👤 アカウント管理（作成・切替・名前変更）
-            <small>クラウドDB自動保存対応</small>
+            👤 アカウント（ログイン・新規登録）
+            <small>ユーザー名とパスワードでデータ引き継ぎ</small>
           </button>
         </div>
       </div>
@@ -1304,55 +1330,51 @@
       <div class="items-grid" id="index-items-grid"></div>
     </div>
 
-    <!-- 7. アカウント管理画面 -->
+    <!-- 7. ふつうのアカウントフォーム画面 -->
     <div id="screen-account" class="screen">
       <div class="sub-header">
-        <h2>👤 アカウント管理システム</h2>
-        <div style="display:flex; align-items:center; gap:10px;">
-          <span class="db-badge" id="ui-db-mode">DB: クラウドDB接続中</span>
-          <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
-        </div>
+        <h2>👤 アカウント</h2>
+        <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
       </div>
 
-      <div class="account-layout">
-        <div class="account-panel">
-          <h3 style="color:var(--accent-cyan);">現在ログイン中のアカウント</h3>
-          <div style="background:rgba(6,10,19,0.85); padding:14px; border-radius:10px; border:1px solid rgba(0,229,255,0.28);">
-            <div style="font-size:1.25rem; font-weight:900; color:var(--accent-gold);" id="acc-current-name">-</div>
-            <div style="font-size:0.78rem; color:var(--text-sub); margin-top:4px;" id="acc-current-id">ID: -</div>
-            <div style="font-size:0.85rem; color:#e2e8f0; margin-top:10px; line-height:1.6;" id="acc-current-stats">-</div>
+      <div class="auth-container">
+        <!-- ログイン中ステータス表示 -->
+        <div id="auth-logged-in-view" class="logged-in-card" style="display:none;">
+          <div style="font-size:0.78rem; color:var(--accent-green); font-weight:bold;">● ログイン中</div>
+          <div style="font-size:1.35rem; font-weight:900; color:var(--accent-gold);" id="acc-current-name">-</div>
+          <div style="font-size:0.84rem; color:#e2e8f0; line-height:1.6;" id="acc-current-stats">-</div>
+          <button class="btn btn-back" style="margin-top:8px; width:100%;" onclick="logoutAccount()">
+            🚪 ログアウト（ゲストに戻る）
+          </button>
+        </div>
+
+        <!-- ゲスト時：ログイン / 新規作成フォーム -->
+        <form id="auth-form-view" onsubmit="handleAuthSubmit(event)" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="auth-mode-tabs">
+            <button type="button" id="tab-auth-login" class="auth-mode-btn active" onclick="switchAuthMode('login')">ログイン</button>
+            <button type="button" id="tab-auth-register" class="auth-mode-btn" onclick="switchAuthMode('register')">新規登録</button>
           </div>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-custom" style="padding:9px 14px; font-size:0.85rem; flex-direction:row;" onclick="renameActiveAccount()">
-              ✏️ 名前変更
-            </button>
-            <button class="btn btn-hangar" style="padding:9px 14px; font-size:0.85rem; flex-direction:row;" onclick="syncNowToDB()">
-              ☁️ 今すぐDB同期
-            </button>
-            <button class="btn btn-back" style="padding:9px 14px; font-size:0.85rem;" onclick="logoutToGuest()">
-              🚪 ゲストへ切替
-            </button>
-          </div>
-
-          <hr style="border:none; border-top:1px solid rgba(148,163,184,0.2); margin:4px 0;">
-
-          <h3 style="color:var(--accent-green);">＋ 新しいアカウントを作成</h3>
-          <p class="item-stats-mini">
-            名前を入れてボタンを押すだけで、新しいセーブデータが自動でデータベースに保存されるで！
+          <p id="auth-mode-desc" class="item-stats-mini">
+            登録済みのユーザー名とパスワードを入力してセーブデータを読み込むで。
           </p>
-          <div class="account-input-row">
-            <input id="new-account-name-input" class="account-input" type="text" maxlength="20" placeholder="ブレーダー名を入力（例: らい）" />
-            <button class="btn btn-battle" style="padding:10px 18px; font-size:0.9rem; flex-direction:row;" onclick="createNewAccount()">
-              作成＆切替
-            </button>
-          </div>
-        </div>
 
-        <div class="account-panel">
-          <h3 style="color:var(--accent-gold);">保存済みアカウント一覧</h3>
-          <div class="account-list" id="account-list-container"></div>
-        </div>
+          <div class="auth-field">
+            <label for="auth-username">ユーザー名</label>
+            <input id="auth-username" class="auth-input" type="text" maxlength="20" placeholder="ユーザー名を入力" required autocomplete="username" />
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-password">パスワード</label>
+            <input id="auth-password" class="auth-input" type="password" maxlength="40" placeholder="パスワードを入力" required autocomplete="current-password" />
+          </div>
+
+          <div id="auth-status-msg" class="auth-status-msg"></div>
+
+          <button type="submit" id="auth-submit-btn" class="btn btn-battle" style="width:100%; padding:13px; font-size:1.05rem;">
+            ログインする
+          </button>
+        </form>
       </div>
     </div>
 
@@ -1584,30 +1606,23 @@ const PARTS_DB = (window.PARTS_DB && window.PARTS_DB.blade && window.PARTS_DB.la
   : FALLBACK_PARTS_DB;
 
 /* =========================================================================
-   2. データベース対応アカウントシステム（Supabase自動接続 + IndexedDB）
+   2. ユーザー名＆パスワード認証アカウントシステム（自動クラウド保存）
    ========================================================================= */
-const DEFAULT_SUPABASE_URL = 'https://pmtommmdzjffokzcxpfx.supabase.co';
-const DEFAULT_SUPABASE_KEY = 'sb_publishable_6amDL1xIeYjo-3I3qnAbNg_tt5p2si6';
+const SUPABASE_URL = 'https://pmtommmdzjffokzcxpfx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6amDL1xIeYjo-3I3qnAbNg_tt5p2si6';
 
-const ACCOUNT_STORE_KEY = 'BUYBLADE_ACCOUNTS_STORE_V1';
-const LEGACY_SAVE_KEY = 'BUYBLADE_BETA_SAVE_V13';
-const IDB_NAME = 'BUYBLADE_DB_V1';
-const IDB_STORE = 'accounts';
+const SESSION_KEY = 'BUYBLADE_AUTH_SESSION_V1';
+const GUEST_SAVE_KEY = 'BUYBLADE_GUEST_SAVE_V1';
 const MAX_PRESETS = 8;
 
-const sbConfig = {
-  url: DEFAULT_SUPABASE_URL.replace(/\/+$/, ''),
-  key: DEFAULT_SUPABASE_KEY
-};
+let currentAuthMode = 'login'; // 'login' | 'register'
+let authSession = loadSession(); // { id, name, passwordHash } | null
+let gameData = loadInitialGameData();
 
-function isSupabaseConfigured() {
-  return Boolean(sbConfig.url && sbConfig.key);
-}
-
-function createFreshProfile(name, id = null) {
+function createFreshProfile(name = 'ゲスト', id = 'guest') {
   return {
-    id: id || ('acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6)),
-    name: name || 'ゲストブレーダー',
+    id,
+    name,
     bCoin: 500,
     diamond: 0,
     ruby: 0,
@@ -1627,12 +1642,11 @@ function createFreshProfile(name, id = null) {
       bit: 't_flat',
       launcher: 'l_std_winder'
     },
-    presets: Array.from({ length: MAX_PRESETS }, () => null),
-    createdAt: Date.now()
+    presets: Array.from({ length: MAX_PRESETS }, () => null)
   };
 }
 
-function normalizeProfile(raw, fallbackName = 'ゲストブレーダー', fallbackId = 'acc_guest') {
+function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest') {
   const base = createFreshProfile(fallbackName, fallbackId);
   const p = raw || {};
   const normalizedPresets = Array.from({ length: MAX_PRESETS }, (_, i) => {
@@ -1657,224 +1671,100 @@ function normalizeProfile(raw, fallbackName = 'ゲストブレーダー', fallba
   };
 }
 
-const AccountDB = {
-  dbInstance: null,
-
-  openIDB() {
-    return new Promise((resolve) => {
-      if (!window.indexedDB) return resolve(null);
-      if (this.dbInstance) return resolve(this.dbInstance);
-      const req = indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = (ev) => {
-        const db = ev.target.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE, { keyPath: 'id' });
-        }
-      };
-      req.onsuccess = (ev) => {
-        this.dbInstance = ev.target.result;
-        resolve(this.dbInstance);
-      };
-      req.onerror = () => resolve(null);
-    });
-  },
-
-  async putAccountIDB(acc) {
-    const db = await this.openIDB();
-    if (!db) return;
-    return new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(acc);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-    });
-  },
-
-  async deleteAccountIDB(accId) {
-    const db = await this.openIDB();
-    if (!db) return;
-    return new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).delete(accId);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-    });
-  },
-
-  async getAllAccountsIDB() {
-    const db = await this.openIDB();
-    if (!db) return [];
-    return new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => resolve([]);
-    });
-  },
-
-  async upsertSupabaseAccount(acc) {
-    if (!isSupabaseConfigured()) return false;
-    try {
-      const res = await fetch(`${sbConfig.url}/rest/v1/buyblade_accounts?on_conflict=id`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': sbConfig.key,
-          'Authorization': `Bearer ${sbConfig.key}`,
-          'Prefer': 'resolution=merge-duplicates,return=minimal'
-        },
-        body: JSON.stringify([{
-          id: acc.id,
-          name: acc.name,
-          profile: acc,
-          updated_at: new Date().toISOString()
-        }])
-      });
-      return res.ok;
-    } catch (e) {
-      return false;
-    }
-  },
-
-  async deleteSupabaseAccount(accId) {
-    if (!isSupabaseConfigured()) return false;
-    try {
-      const res = await fetch(`${sbConfig.url}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(accId)}`, {
-        method: 'DELETE',
-        headers: {
-          'apikey': sbConfig.key,
-          'Authorization': `Bearer ${sbConfig.key}`
-        }
-      });
-      return res.ok;
-    } catch (e) {
-      return false;
-    }
-  },
-
-  async fetchSupabaseAccounts() {
-    if (!isSupabaseConfigured()) return null;
-    try {
-      const res = await fetch(`${sbConfig.url}/rest/v1/buyblade_accounts?select=id,name,profile,updated_at`, {
-        headers: {
-          'apikey': sbConfig.key,
-          'Authorization': `Bearer ${sbConfig.key}`
-        }
-      });
-      if (!res.ok) return null;
-      const rows = await res.json();
-      if (!Array.isArray(rows)) return null;
-      return rows.map(r => normalizeProfile(r.profile, r.name, r.id));
-    } catch (e) {
-      return null;
-    }
-  }
-};
-
-function loadAccountStore() {
+function loadSession() {
   try {
-    const rawStore = localStorage.getItem(ACCOUNT_STORE_KEY);
-    if (rawStore) {
-      const parsed = JSON.parse(rawStore);
-      const list = Array.isArray(parsed.accounts) && parsed.accounts.length > 0
-        ? parsed.accounts.map((a, idx) => normalizeProfile(a, idx === 0 ? 'ゲストブレーダー' : `ブレーダー${idx + 1}`, a.id || `acc_${idx}`))
-        : [createFreshProfile('ゲストブレーダー', 'acc_guest')];
-      const activeId = list.some(a => a.id === parsed.activeId) ? parsed.activeId : list[0].id;
-      return { activeId, accounts: list };
-    }
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.id && parsed.name && parsed.passwordHash) return parsed;
   } catch (e) {}
-
-  let migrated = null;
-  try {
-    const legacyRaw = localStorage.getItem(LEGACY_SAVE_KEY);
-    if (legacyRaw) {
-      migrated = normalizeProfile(JSON.parse(legacyRaw), 'ゲストブレーダー', 'acc_guest');
-    }
-  } catch (e) {}
-
-  const initialAcc = migrated || createFreshProfile('ゲストブレーダー', 'acc_guest');
-  return {
-    activeId: initialAcc.id,
-    accounts: [initialAcc]
-  };
+  return null;
 }
 
-let accountStore = loadAccountStore();
-let gameData = getActiveAccount();
-
-function getActiveAccount() {
-  const found = accountStore.accounts.find(a => a.id === accountStore.activeId);
-  return found || accountStore.accounts[0];
+function saveSession(sess) {
+  authSession = sess;
+  if (sess) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+  } else {
+    localStorage.removeItem(SESSION_KEY);
+  }
 }
 
-function saveGameData() {
-  const active = getActiveAccount();
-  if (active) {
-    Object.assign(active, gameData);
-    AccountDB.putAccountIDB(active);
-    if (isSupabaseConfigured()) {
-      AccountDB.upsertSupabaseAccount(active);
-    }
+function loadInitialGameData() {
+  if (authSession) {
+    try {
+      const cached = localStorage.getItem(`BUYBLADE_USER_${authSession.id}`);
+      if (cached) return normalizeProfile(JSON.parse(cached), authSession.name, authSession.id);
+    } catch (e) {}
+    return createFreshProfile(authSession.name, authSession.id);
   }
-  localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify({
-    activeId: accountStore.activeId,
-    accounts: accountStore.accounts
-  }));
+  try {
+    const rawGuest = localStorage.getItem(GUEST_SAVE_KEY);
+    if (rawGuest) return normalizeProfile(JSON.parse(rawGuest), 'ゲスト', 'guest');
+  } catch (e) {}
+  return createFreshProfile('ゲスト', 'guest');
+}
+
+async function hashPassword(username, password) {
+  const text = `buyblade_salt:${username.toLowerCase()}:${password}`;
+  if (window.crypto && window.crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return 'fb_' + (h >>> 0).toString(16);
+}
+
+async function saveGameData() {
   updateHeaderUI();
-}
-
-async function initAccountDatabase() {
-  const idbList = await AccountDB.getAllAccountsIDB();
-  if (idbList.length > 0) {
-    const mergedMap = new Map();
-    accountStore.accounts.forEach(a => mergedMap.set(a.id, a));
-    idbList.forEach(a => {
-      const norm = normalizeProfile(a, a.name, a.id);
-      mergedMap.set(norm.id, norm);
+  if (!authSession) {
+    localStorage.setItem(GUEST_SAVE_KEY, JSON.stringify(gameData));
+    return;
+  }
+  localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(authSession.id)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Prefer': 'return=minimal'
+      },
+      body: JSON.stringify({
+        name: authSession.name,
+        profile: gameData,
+        updated_at: new Date().toISOString()
+      })
     });
-    accountStore.accounts = Array.from(mergedMap.values());
-    if (!accountStore.accounts.some(a => a.id === accountStore.activeId)) {
-      accountStore.activeId = accountStore.accounts[0].id;
-    }
-    gameData = getActiveAccount();
-  } else {
-    accountStore.accounts.forEach(a => AccountDB.putAccountIDB(a));
-  }
-
-  if (isSupabaseConfigured()) {
-    await pullFromSupabaseDB(false);
-  }
-  saveGameData();
-  renderHomeScreen();
+  } catch (e) {}
 }
 
-async function pullFromSupabaseDB(showBanner = true) {
-  const dbBadge = document.getElementById('ui-db-mode');
-  const remoteList = await AccountDB.fetchSupabaseAccounts();
-  if (!remoteList) {
-    if (dbBadge) dbBadge.textContent = 'DB: ローカル保存中（テーブル作成待ち）';
-    if (showBanner) showBattleBanner('⚠️ SupabaseのSQLテーブルがまだ作られてないみたいやで');
-    return false;
-  }
-  if (dbBadge) dbBadge.textContent = 'DB: Supabase クラウド同期済み';
-  if (remoteList.length > 0) {
-    const merged = new Map();
-    accountStore.accounts.forEach(a => merged.set(a.id, a));
-    remoteList.forEach(a => merged.set(a.id, a));
-    accountStore.accounts = Array.from(merged.values());
-    accountStore.accounts.forEach(a => AccountDB.putAccountIDB(a));
-    if (!accountStore.accounts.some(a => a.id === accountStore.activeId)) {
-      accountStore.activeId = accountStore.accounts[0].id;
+async function restoreSessionFromCloud() {
+  if (!authSession) return;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(authSession.id)}&select=id,name,password_hash,profile`,
+      {
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`
+        }
+      }
+    );
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (Array.isArray(rows) && rows.length > 0 && rows[0].password_hash === authSession.passwordHash) {
+      gameData = normalizeProfile(rows[0].profile, rows[0].name, rows[0].id);
+      localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
+      renderHomeScreen();
+      drawSideView();
     }
-    gameData = getActiveAccount();
-  } else {
-    for (const acc of accountStore.accounts) {
-      await AccountDB.upsertSupabaseAccount(acc);
-    }
-  }
-  saveGameData();
-  if (showBanner) showBattleBanner('☁️ クラウドDBと同期完了！');
-  return true;
+  } catch (e) {}
 }
 
 function getPartById(category, id) {
@@ -1902,7 +1792,7 @@ function calcBeyStats(eq) {
 }
 
 /* =========================================================================
-   3. UI更新・アカウント操作・効果ON/OFF・画面遷移・横から見た図描画
+   3. UI更新・認証フォーム操作・画面遷移・横から見た図描画
    ========================================================================= */
 let currentCustomTab = 'blade';
 let currentShopTab = 'blade';
@@ -1916,10 +1806,14 @@ const TYPE_LABELS = {
 };
 
 function updateHeaderUI() {
-  document.getElementById('ui-account-name').textContent = gameData.name;
+  const displayName = authSession ? authSession.name : 'ゲスト';
+  document.getElementById('ui-account-name').textContent = displayName;
+
   const homeSub = document.getElementById('home-account-sub');
   if (homeSub) {
-    homeSub.textContent = `現在のアカウント: ${gameData.name} (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`;
+    homeSub.textContent = authSession
+      ? `ログイン中: ${authSession.name} (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`
+      : `ゲストプレイ中 (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`;
   }
 
   document.getElementById('ui-bcoin').textContent = gameData.bCoin;
@@ -1953,141 +1847,211 @@ function toggleEffects() {
   }
 }
 
-function renderAccountScreen() {
-  updateHeaderUI();
-  const stats = calcBeyStats(gameData.equipped);
-  const savedPresets = gameData.presets.filter(Boolean).length;
-  const ownedCount = ['blade', 'ratchet', 'bit', 'launcher'].reduce(
-    (sum, cat) => sum + ((gameData.owned[cat] || []).length),
-    0
-  );
+function switchAuthMode(mode) {
+  currentAuthMode = mode;
+  document.getElementById('tab-auth-login').classList.toggle('active', mode === 'login');
+  document.getElementById('tab-auth-register').classList.toggle('active', mode === 'register');
 
-  document.getElementById('acc-current-name').textContent = gameData.name;
-  document.getElementById('acc-current-id').textContent = `ACCOUNT ID: ${gameData.id}`;
-  document.getElementById('acc-current-stats').innerHTML = `
-    RANK ${gameData.rank} ／ 🪙 ${gameData.bCoin} Bコイン ／ 💎 ${gameData.diamond} ／ ♦️ ${gameData.ruby}<br>
-    装備ベイ: <b>${stats.name}</b>（${gameData.spinDir === 'right' ? '↻ 右回転' : '↺ 左回転'}）<br>
-    所持パーツ: <b>${ownedCount}</b> 個 ／ 倉庫プリセット: <b>${savedPresets} / ${MAX_PRESETS}</b> 枠
-  `;
+  const descEl = document.getElementById('auth-mode-desc');
+  const submitBtn = document.getElementById('auth-submit-btn');
+  const passInput = document.getElementById('auth-password');
 
-  const listEl = document.getElementById('account-list-container');
-  listEl.innerHTML = '';
+  setAuthMessage('', '');
 
-  accountStore.accounts.forEach(acc => {
-    const isCurrent = acc.id === accountStore.activeId;
-    const accBey = calcBeyStats(acc.equipped);
-    const card = document.createElement('div');
-    card.className = `account-item-card ${isCurrent ? 'active-acc' : ''}`;
-    card.innerHTML = `
-      <div>
-        <div style="font-weight:900; font-size:1rem; color:${isCurrent ? 'var(--accent-green)' : '#fff'};">
-          ${escapeHtml(acc.name)} ${isCurrent ? '<span style="font-size:0.75rem;">（使用中）</span>' : ''}
-        </div>
-        <div style="font-size:0.78rem; color:var(--text-sub); margin-top:3px;">
-          RANK ${acc.rank} ・ 🪙 ${acc.bCoin} ・ ベイ: ${escapeHtml(accBey.name)}
-        </div>
-      </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        ${
-          isCurrent
-            ? `<button class="preset-mini-btn" disabled>選択中</button>`
-            : `<button class="btn btn-hangar" style="padding:7px 12px; font-size:0.8rem; flex-direction:row;" onclick="switchAccountById('${acc.id}')">切替</button>`
-        }
-        ${
-          accountStore.accounts.length > 1
-            ? `<button class="preset-mini-btn danger" onclick="deleteAccountById('${acc.id}')">削除</button>`
-            : ''
-        }
-      </div>
-    `;
-    listEl.appendChild(card);
-  });
-}
-
-function createNewAccount() {
-  const input = document.getElementById('new-account-name-input');
-  const rawName = (input.value || '').trim().slice(0, 20);
-  const accName = rawName || `ブレーダー${accountStore.accounts.length + 1}`;
-  const newAcc = createFreshProfile(accName);
-
-  accountStore.accounts.push(newAcc);
-  accountStore.activeId = newAcc.id;
-  gameData = getActiveAccount();
-  input.value = '';
-
-  saveGameData();
-  renderAccountScreen();
-  renderHomeScreen();
-  drawSideView();
-  showBattleBanner(`👤 「${accName}」を作成＆切替！`);
-}
-
-function switchAccountById(accId) {
-  if (!accountStore.accounts.some(a => a.id === accId)) return;
-  saveGameData();
-  accountStore.activeId = accId;
-  gameData = getActiveAccount();
-
-  if (!gameData.effectsOn) {
-    SoundEngine.stopBgm();
+  if (mode === 'login') {
+    descEl.textContent = '登録済みのユーザー名とパスワードを入力してセーブデータを読み込むで。';
+    submitBtn.textContent = 'ログインする';
+    passInput.setAttribute('autocomplete', 'current-password');
+  } else {
+    descEl.textContent = '新しいユーザー名とパスワードを登録するで（今のプレイデータもそのまま引き継げる！）。';
+    submitBtn.textContent = '新規登録する';
+    passInput.setAttribute('autocomplete', 'new-password');
   }
-
-  saveGameData();
-  renderAccountScreen();
-  renderHomeScreen();
-  drawSideView();
-  showBattleBanner(`👤 「${gameData.name}」でログイン！`);
 }
 
-function renameActiveAccount() {
-  const nextName = prompt('新しいブレーダー名を入力してな（最大20文字）:', gameData.name);
-  if (nextName === null) return;
-  const trimmed = nextName.trim().slice(0, 20);
-  if (!trimmed) return;
-  gameData.name = trimmed;
-  saveGameData();
-  renderAccountScreen();
-  renderHomeScreen();
-}
-
-function logoutToGuest() {
-  let guest = accountStore.accounts.find(a => a.id === 'acc_guest');
-  if (!guest) {
-    guest = createFreshProfile('ゲストブレーダー', 'acc_guest');
-    accountStore.accounts.unshift(guest);
-  }
-  switchAccountById(guest.id);
-}
-
-async function deleteAccountById(accId) {
-  if (accountStore.accounts.length <= 1) {
-    alert('最後の1個のアカウントは削除できへんで！');
+function setAuthMessage(type, text) {
+  const msgEl = document.getElementById('auth-status-msg');
+  if (!msgEl) return;
+  if (!text) {
+    msgEl.className = 'auth-status-msg';
+    msgEl.textContent = '';
     return;
   }
-  const target = accountStore.accounts.find(a => a.id === accId);
-  if (!target) return;
-  if (!confirm(`アカウント「${target.name}」のセーブデータをDBから削除するん？`)) return;
+  msgEl.className = `auth-status-msg ${type}`;
+  msgEl.textContent = text;
+}
 
-  accountStore.accounts = accountStore.accounts.filter(a => a.id !== accId);
-  await AccountDB.deleteAccountIDB(accId);
-  if (isSupabaseConfigured()) {
-    await AccountDB.deleteSupabaseAccount(accId);
+function renderAccountScreen() {
+  updateHeaderUI();
+  const loggedInView = document.getElementById('auth-logged-in-view');
+  const formView = document.getElementById('auth-form-view');
+
+  if (authSession) {
+    loggedInView.style.display = 'flex';
+    formView.style.display = 'none';
+
+    const stats = calcBeyStats(gameData.equipped);
+    const savedPresets = gameData.presets.filter(Boolean).length;
+    const ownedCount = ['blade', 'ratchet', 'bit', 'launcher'].reduce(
+      (sum, cat) => sum + ((gameData.owned[cat] || []).length),
+      0
+    );
+
+    document.getElementById('acc-current-name').textContent = authSession.name;
+    document.getElementById('acc-current-stats').innerHTML = `
+      RANK ${gameData.rank} ／ 🪙 ${gameData.bCoin} Bコイン ／ 💎 ${gameData.diamond} ／ ♦️ ${gameData.ruby}<br>
+      装備ベイ: <b>${escapeHtml(stats.name)}</b>（${gameData.spinDir === 'right' ? '↻ 右回転' : '↺ 左回転'}）<br>
+      所持パーツ: <b>${ownedCount}</b> 個 ／ 倉庫プリセット: <b>${savedPresets} / ${MAX_PRESETS}</b> 枠
+    `;
+  } else {
+    loggedInView.style.display = 'none';
+    formView.style.display = 'flex';
+    switchAuthMode(currentAuthMode);
+  }
+}
+
+async function handleAuthSubmit(ev) {
+  ev.preventDefault();
+  const usernameInput = document.getElementById('auth-username');
+  const passwordInput = document.getElementById('auth-password');
+  const submitBtn = document.getElementById('auth-submit-btn');
+
+  const username = (usernameInput.value || '').trim();
+  const password = passwordInput.value || '';
+
+  if (username.length < 2) {
+    setAuthMessage('error', 'ユーザー名は2文字以上にしてな！');
+    return;
+  }
+  if (password.length < 4) {
+    setAuthMessage('error', 'パスワードは4文字以上にしてな！');
+    return;
   }
 
-  if (accountStore.activeId === accId) {
-    accountStore.activeId = accountStore.accounts[0].id;
-    gameData = getActiveAccount();
+  submitBtn.disabled = true;
+  setAuthMessage('success', '通信中...');
+
+  try {
+    const passHash = await hashPassword(username, password);
+
+    if (currentAuthMode === 'register') {
+      // 同じユーザー名がすでに使われていないか確認
+      const checkRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/buyblade_accounts?name=ilike.${encodeURIComponent(username)}&select=id,name`,
+        {
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`
+          }
+        }
+      );
+      if (!checkRes.ok) {
+        setAuthMessage('error', 'サーバーに接続できへんかったわ。SupabaseのSQLを実行したか確認してな！');
+        submitBtn.disabled = false;
+        return;
+      }
+      const existing = await checkRes.json();
+      if (Array.isArray(existing) && existing.length > 0) {
+        setAuthMessage('error', 'そのユーザー名はもう使われとるで！別の名前にしてな。');
+        submitBtn.disabled = false;
+        return;
+      }
+
+      const newId = 'acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      const newProfile = normalizeProfile({ ...gameData, id: newId, name: username }, username, newId);
+
+      const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/buyblade_accounts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify([{
+          id: newId,
+          name: username,
+          password_hash: passHash,
+          profile: newProfile,
+          updated_at: new Date().toISOString()
+        }])
+      });
+
+      if (!insertRes.ok) {
+        setAuthMessage('error', '登録に失敗したわ。すでに同じユーザー名があるかもしれへん！');
+        submitBtn.disabled = false;
+        return;
+      }
+
+      saveSession({ id: newId, name: username, passwordHash: passHash });
+      gameData = newProfile;
+      localStorage.setItem(`BUYBLADE_USER_${newId}`, JSON.stringify(gameData));
+
+      usernameInput.value = '';
+      passwordInput.value = '';
+      renderAccountScreen();
+      renderHomeScreen();
+      drawSideView();
+      showBattleBanner(`🎉 「${username}」で登録完了！`);
+    } else {
+      // ログイン処理
+      const loginRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/buyblade_accounts?name=ilike.${encodeURIComponent(username)}&select=id,name,password_hash,profile`,
+        {
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`
+          }
+        }
+      );
+      if (!loginRes.ok) {
+        setAuthMessage('error', 'サーバーに接続できへんかったわ。');
+        submitBtn.disabled = false;
+        return;
+      }
+      const rows = await loginRes.json();
+      if (!Array.isArray(rows) || rows.length === 0) {
+        setAuthMessage('error', 'ユーザー名またはパスワードが違うで！');
+        submitBtn.disabled = false;
+        return;
+      }
+
+      const matched = rows.find(r => r.name.toLowerCase() === username.toLowerCase()) || rows[0];
+      if (!matched.password_hash || matched.password_hash !== passHash) {
+        setAuthMessage('error', 'ユーザー名またはパスワードが違うで！');
+        submitBtn.disabled = false;
+        return;
+      }
+
+      saveSession({ id: matched.id, name: matched.name, passwordHash: passHash });
+      gameData = normalizeProfile(matched.profile, matched.name, matched.id);
+      localStorage.setItem(`BUYBLADE_USER_${matched.id}`, JSON.stringify(gameData));
+
+      if (!gameData.effectsOn) {
+        SoundEngine.stopBgm();
+      }
+
+      usernameInput.value = '';
+      passwordInput.value = '';
+      renderAccountScreen();
+      renderHomeScreen();
+      drawSideView();
+      showBattleBanner(`👤 おかえり、${matched.name}！`);
+    }
+  } catch (e) {
+    setAuthMessage('error', '通信エラーが起きたわ。ネット接続を確認してな！');
+  } finally {
+    submitBtn.disabled = false;
   }
-  saveGameData();
+}
+
+function logoutAccount() {
+  saveSession(null);
+  gameData = loadInitialGameData();
   renderAccountScreen();
   renderHomeScreen();
   drawSideView();
-}
-
-async function syncNowToDB() {
-  saveGameData();
-  await pullFromSupabaseDB(true);
-  renderAccountScreen();
+  showBattleBanner('🚪 ログアウトしたで');
 }
 
 function updateSpinButtonsUI() {
@@ -3840,7 +3804,7 @@ function animateLoop(now) {
 initThreeJS();
 renderHomeScreen();
 drawSideView();
-initAccountDatabase();
+restoreSessionFromCloud();
 requestAnimationFrame(animateLoop);
 </script>
 </body>
