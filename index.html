@@ -43,12 +43,14 @@
       justify-content: space-between;
       padding: 0 20px;
       z-index: 20;
+      gap: 10px;
     }
 
     .header-left {
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
     .effect-toggle-btn {
@@ -67,6 +69,22 @@
       background: rgba(100, 116, 139, 0.2);
       border-color: #64748b;
       color: #94a3b8;
+    }
+
+    .account-chip-btn {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(0, 229, 255, 0.55);
+      color: var(--accent-cyan);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .account-chip-btn:hover {
+      background: rgba(0, 229, 255, 0.15);
     }
 
     .status-bar {
@@ -154,7 +172,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
       max-width: 720px;
       width: 100%;
       z-index: 15;
@@ -188,6 +206,16 @@
       font-weight: bold;
     }
 
+    .home-account-sub {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-weight: bold;
+    }
+
     .center-menu-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(180px, 1fr));
@@ -199,7 +227,7 @@
     .btn {
       border: none;
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 13px 16px;
       font-size: 1rem;
       font-weight: 800;
       cursor: pointer;
@@ -231,7 +259,7 @@
       background: linear-gradient(135deg, #00e676, #00b0ff);
       color: #041018;
       font-size: 1.35rem;
-      padding: 18px;
+      padding: 17px;
       box-shadow: 0 0 22px rgba(0, 230, 118, 0.45);
     }
 
@@ -240,6 +268,12 @@
     .btn-gacha { background: linear-gradient(135deg, #ec4899, #8b5cf6); }
     .btn-index { background: linear-gradient(135deg, #06b6d4, #6366f1); }
     .btn-hangar { background: linear-gradient(135deg, #10b981, #0d9488); }
+    .btn-account {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #6366f1, #0ea5e9);
+      padding: 11px 16px;
+      font-size: 0.96rem;
+    }
     .btn-locked {
       background: rgba(15, 23, 42, 0.85);
       border: 1px dashed #475569;
@@ -251,7 +285,7 @@
     .btn small {
       font-size: 0.7rem;
       font-weight: normal;
-      opacity: 0.9;
+      opacity: 0.92;
     }
 
     .bottom-spec-strip {
@@ -546,6 +580,83 @@
       font-size: 0.85rem;
     }
 
+    .account-layout {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .account-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .account-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .account-input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .account-input {
+      flex: 1;
+      min-width: 180px;
+      background: rgba(6, 10, 19, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      user-select: text;
+    }
+
+    .db-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      background: rgba(0, 230, 118, 0.16);
+      color: var(--accent-green);
+      border: 1px solid rgba(0, 230, 118, 0.4);
+    }
+
+    .account-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .account-item-card {
+      background: rgba(6, 10, 19, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .account-item-card.active-acc {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 10px rgba(0, 230, 118, 0.2);
+    }
+
     .item-card {
       background: var(--panel-bg);
       border: 2px solid var(--panel-border);
@@ -674,6 +785,12 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .gacha-banners {
+        grid-template-columns: 1fr;
+      }
     }
 
     .gacha-box {
@@ -956,6 +1073,9 @@
       <button id="btn-effect-toggle" class="effect-toggle-btn" onclick="toggleEffects()">
         ✨ 効果: ON
       </button>
+      <button class="account-chip-btn" onclick="openScreen('account')">
+        👤 <span id="ui-account-name">ゲストブレーダー</span>
+      </button>
     </div>
 
     <div class="status-bar">
@@ -984,6 +1104,10 @@
         <div class="center-logo-box" title="デザイン担当のロゴに差し替え予定">
           <span class="title-text">BUYBLADE</span>
           <span class="sub-tag">XTREME T-STADIUM // CORE ENGINE</span>
+        </div>
+
+        <div class="home-account-sub" id="home-account-sub">
+          現在のアカウント: ゲストブレーダー (RANK 1 / 🪙 500)
         </div>
 
         <div class="center-menu-grid">
@@ -1015,6 +1139,11 @@
           <button class="btn btn-index" onclick="openScreen('index')">
             📖 インデックス
             <small>未所持含む全パーツのステータス図鑑</small>
+          </button>
+
+          <button class="btn btn-account" onclick="openScreen('account')">
+            👤 アカウント管理（作成・切替・名前変更）
+            <small>クラウドDB自動保存対応</small>
           </button>
         </div>
       </div>
@@ -1175,7 +1304,59 @@
       <div class="items-grid" id="index-items-grid"></div>
     </div>
 
-    <!-- 7. バトル画面 -->
+    <!-- 7. アカウント管理画面 -->
+    <div id="screen-account" class="screen">
+      <div class="sub-header">
+        <h2>👤 アカウント管理システム</h2>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="db-badge" id="ui-db-mode">DB: クラウドDB接続中</span>
+          <button class="btn btn-back" onclick="openScreen('home')">← ホームへ戻る</button>
+        </div>
+      </div>
+
+      <div class="account-layout">
+        <div class="account-panel">
+          <h3 style="color:var(--accent-cyan);">現在ログイン中のアカウント</h3>
+          <div style="background:rgba(6,10,19,0.85); padding:14px; border-radius:10px; border:1px solid rgba(0,229,255,0.28);">
+            <div style="font-size:1.25rem; font-weight:900; color:var(--accent-gold);" id="acc-current-name">-</div>
+            <div style="font-size:0.78rem; color:var(--text-sub); margin-top:4px;" id="acc-current-id">ID: -</div>
+            <div style="font-size:0.85rem; color:#e2e8f0; margin-top:10px; line-height:1.6;" id="acc-current-stats">-</div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-custom" style="padding:9px 14px; font-size:0.85rem; flex-direction:row;" onclick="renameActiveAccount()">
+              ✏️ 名前変更
+            </button>
+            <button class="btn btn-hangar" style="padding:9px 14px; font-size:0.85rem; flex-direction:row;" onclick="syncNowToDB()">
+              ☁️ 今すぐDB同期
+            </button>
+            <button class="btn btn-back" style="padding:9px 14px; font-size:0.85rem;" onclick="logoutToGuest()">
+              🚪 ゲストへ切替
+            </button>
+          </div>
+
+          <hr style="border:none; border-top:1px solid rgba(148,163,184,0.2); margin:4px 0;">
+
+          <h3 style="color:var(--accent-green);">＋ 新しいアカウントを作成</h3>
+          <p class="item-stats-mini">
+            名前を入れてボタンを押すだけで、新しいセーブデータが自動でデータベースに保存されるで！
+          </p>
+          <div class="account-input-row">
+            <input id="new-account-name-input" class="account-input" type="text" maxlength="20" placeholder="ブレーダー名を入力（例: らい）" />
+            <button class="btn btn-battle" style="padding:10px 18px; font-size:0.9rem; flex-direction:row;" onclick="createNewAccount()">
+              作成＆切替
+            </button>
+          </div>
+        </div>
+
+        <div class="account-panel">
+          <h3 style="color:var(--accent-gold);">保存済みアカウント一覧</h3>
+          <div class="account-list" id="account-list-container"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. バトル画面 -->
     <div id="screen-battle" class="screen">
       <div class="battle-hud-top">
         <div class="fighter-hud player">
@@ -1403,65 +1584,297 @@ const PARTS_DB = (window.PARTS_DB && window.PARTS_DB.blade && window.PARTS_DB.la
   : FALLBACK_PARTS_DB;
 
 /* =========================================================================
-   2. セーブデータ＆プリセット（8枠）＆効果ON/OFF設定
+   2. データベース対応アカウントシステム（Supabase自動接続 + IndexedDB）
    ========================================================================= */
-const SAVE_KEY = 'BUYBLADE_BETA_SAVE_V13';
+const DEFAULT_SUPABASE_URL = 'https://pmtommmdzjffokzcxpfx.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_6amDL1xIeYjo-3I3qnAbNg_tt5p2si6';
+
+const ACCOUNT_STORE_KEY = 'BUYBLADE_ACCOUNTS_STORE_V1';
+const LEGACY_SAVE_KEY = 'BUYBLADE_BETA_SAVE_V13';
+const IDB_NAME = 'BUYBLADE_DB_V1';
+const IDB_STORE = 'accounts';
 const MAX_PRESETS = 8;
 
-const defaultSaveData = {
-  bCoin: 500,
-  diamond: 0,
-  ruby: 0,
-  rank: 1,
-  rankExp: 0,
-  spinDir: 'right',
-  effectsOn: true,
-  owned: {
-    blade: ['b_proto'],
-    ratchet: ['r_360'],
-    bit: ['t_flat'],
-    launcher: ['l_std_winder']
-  },
-  equipped: {
-    blade: 'b_proto',
-    ratchet: 'r_360',
-    bit: 't_flat',
-    launcher: 'l_std_winder'
-  },
-  presets: Array.from({ length: MAX_PRESETS }, () => null)
+const sbConfig = {
+  url: DEFAULT_SUPABASE_URL.replace(/\/+$/, ''),
+  key: DEFAULT_SUPABASE_KEY
 };
 
-let gameData = loadGameData();
+function isSupabaseConfigured() {
+  return Boolean(sbConfig.url && sbConfig.key);
+}
 
-function loadGameData() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return JSON.parse(JSON.stringify(defaultSaveData));
-    const parsed = JSON.parse(raw);
-    const normalizedPresets = Array.from({ length: MAX_PRESETS }, (_, i) => {
-      return (Array.isArray(parsed.presets) && parsed.presets[i]) ? parsed.presets[i] : null;
+function createFreshProfile(name, id = null) {
+  return {
+    id: id || ('acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6)),
+    name: name || 'ゲストブレーダー',
+    bCoin: 500,
+    diamond: 0,
+    ruby: 0,
+    rank: 1,
+    rankExp: 0,
+    spinDir: 'right',
+    effectsOn: true,
+    owned: {
+      blade: ['b_proto'],
+      ratchet: ['r_360'],
+      bit: ['t_flat'],
+      launcher: ['l_std_winder']
+    },
+    equipped: {
+      blade: 'b_proto',
+      ratchet: 'r_360',
+      bit: 't_flat',
+      launcher: 'l_std_winder'
+    },
+    presets: Array.from({ length: MAX_PRESETS }, () => null),
+    createdAt: Date.now()
+  };
+}
+
+function normalizeProfile(raw, fallbackName = 'ゲストブレーダー', fallbackId = 'acc_guest') {
+  const base = createFreshProfile(fallbackName, fallbackId);
+  const p = raw || {};
+  const normalizedPresets = Array.from({ length: MAX_PRESETS }, (_, i) => {
+    return (Array.isArray(p.presets) && p.presets[i]) ? p.presets[i] : null;
+  });
+  return {
+    ...base,
+    ...p,
+    id: p.id || fallbackId,
+    name: (p.name && String(p.name).trim()) ? String(p.name).trim().slice(0, 20) : fallbackName,
+    spinDir: p.spinDir === 'left' ? 'left' : 'right',
+    effectsOn: typeof p.effectsOn === 'boolean' ? p.effectsOn : true,
+    owned: {
+      ...base.owned,
+      ...(p.owned || {})
+    },
+    equipped: {
+      ...base.equipped,
+      ...(p.equipped || {})
+    },
+    presets: normalizedPresets
+  };
+}
+
+const AccountDB = {
+  dbInstance: null,
+
+  openIDB() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) return resolve(null);
+      if (this.dbInstance) return resolve(this.dbInstance);
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = (ev) => {
+        const db = ev.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = (ev) => {
+        this.dbInstance = ev.target.result;
+        resolve(this.dbInstance);
+      };
+      req.onerror = () => resolve(null);
     });
-    return {
-      ...JSON.parse(JSON.stringify(defaultSaveData)),
-      ...parsed,
-      owned: {
-        ...JSON.parse(JSON.stringify(defaultSaveData.owned)),
-        ...(parsed.owned || {})
-      },
-      equipped: {
-        ...JSON.parse(JSON.stringify(defaultSaveData.equipped)),
-        ...(parsed.equipped || {})
-      },
-      presets: normalizedPresets
-    };
-  } catch (e) {
-    return JSON.parse(JSON.stringify(defaultSaveData));
+  },
+
+  async putAccountIDB(acc) {
+    const db = await this.openIDB();
+    if (!db) return;
+    return new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(acc);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  },
+
+  async deleteAccountIDB(accId) {
+    const db = await this.openIDB();
+    if (!db) return;
+    return new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).delete(accId);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  },
+
+  async getAllAccountsIDB() {
+    const db = await this.openIDB();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+  },
+
+  async upsertSupabaseAccount(acc) {
+    if (!isSupabaseConfigured()) return false;
+    try {
+      const res = await fetch(`${sbConfig.url}/rest/v1/buyblade_accounts?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': sbConfig.key,
+          'Authorization': `Bearer ${sbConfig.key}`,
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify([{
+          id: acc.id,
+          name: acc.name,
+          profile: acc,
+          updated_at: new Date().toISOString()
+        }])
+      });
+      return res.ok;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  async deleteSupabaseAccount(accId) {
+    if (!isSupabaseConfigured()) return false;
+    try {
+      const res = await fetch(`${sbConfig.url}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(accId)}`, {
+        method: 'DELETE',
+        headers: {
+          'apikey': sbConfig.key,
+          'Authorization': `Bearer ${sbConfig.key}`
+        }
+      });
+      return res.ok;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  async fetchSupabaseAccounts() {
+    if (!isSupabaseConfigured()) return null;
+    try {
+      const res = await fetch(`${sbConfig.url}/rest/v1/buyblade_accounts?select=id,name,profile,updated_at`, {
+        headers: {
+          'apikey': sbConfig.key,
+          'Authorization': `Bearer ${sbConfig.key}`
+        }
+      });
+      if (!res.ok) return null;
+      const rows = await res.json();
+      if (!Array.isArray(rows)) return null;
+      return rows.map(r => normalizeProfile(r.profile, r.name, r.id));
+    } catch (e) {
+      return null;
+    }
   }
+};
+
+function loadAccountStore() {
+  try {
+    const rawStore = localStorage.getItem(ACCOUNT_STORE_KEY);
+    if (rawStore) {
+      const parsed = JSON.parse(rawStore);
+      const list = Array.isArray(parsed.accounts) && parsed.accounts.length > 0
+        ? parsed.accounts.map((a, idx) => normalizeProfile(a, idx === 0 ? 'ゲストブレーダー' : `ブレーダー${idx + 1}`, a.id || `acc_${idx}`))
+        : [createFreshProfile('ゲストブレーダー', 'acc_guest')];
+      const activeId = list.some(a => a.id === parsed.activeId) ? parsed.activeId : list[0].id;
+      return { activeId, accounts: list };
+    }
+  } catch (e) {}
+
+  let migrated = null;
+  try {
+    const legacyRaw = localStorage.getItem(LEGACY_SAVE_KEY);
+    if (legacyRaw) {
+      migrated = normalizeProfile(JSON.parse(legacyRaw), 'ゲストブレーダー', 'acc_guest');
+    }
+  } catch (e) {}
+
+  const initialAcc = migrated || createFreshProfile('ゲストブレーダー', 'acc_guest');
+  return {
+    activeId: initialAcc.id,
+    accounts: [initialAcc]
+  };
+}
+
+let accountStore = loadAccountStore();
+let gameData = getActiveAccount();
+
+function getActiveAccount() {
+  const found = accountStore.accounts.find(a => a.id === accountStore.activeId);
+  return found || accountStore.accounts[0];
 }
 
 function saveGameData() {
-  localStorage.setItem(SAVE_KEY, JSON.stringify(gameData));
+  const active = getActiveAccount();
+  if (active) {
+    Object.assign(active, gameData);
+    AccountDB.putAccountIDB(active);
+    if (isSupabaseConfigured()) {
+      AccountDB.upsertSupabaseAccount(active);
+    }
+  }
+  localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify({
+    activeId: accountStore.activeId,
+    accounts: accountStore.accounts
+  }));
   updateHeaderUI();
+}
+
+async function initAccountDatabase() {
+  const idbList = await AccountDB.getAllAccountsIDB();
+  if (idbList.length > 0) {
+    const mergedMap = new Map();
+    accountStore.accounts.forEach(a => mergedMap.set(a.id, a));
+    idbList.forEach(a => {
+      const norm = normalizeProfile(a, a.name, a.id);
+      mergedMap.set(norm.id, norm);
+    });
+    accountStore.accounts = Array.from(mergedMap.values());
+    if (!accountStore.accounts.some(a => a.id === accountStore.activeId)) {
+      accountStore.activeId = accountStore.accounts[0].id;
+    }
+    gameData = getActiveAccount();
+  } else {
+    accountStore.accounts.forEach(a => AccountDB.putAccountIDB(a));
+  }
+
+  if (isSupabaseConfigured()) {
+    await pullFromSupabaseDB(false);
+  }
+  saveGameData();
+  renderHomeScreen();
+}
+
+async function pullFromSupabaseDB(showBanner = true) {
+  const dbBadge = document.getElementById('ui-db-mode');
+  const remoteList = await AccountDB.fetchSupabaseAccounts();
+  if (!remoteList) {
+    if (dbBadge) dbBadge.textContent = 'DB: ローカル保存中（テーブル作成待ち）';
+    if (showBanner) showBattleBanner('⚠️ SupabaseのSQLテーブルがまだ作られてないみたいやで');
+    return false;
+  }
+  if (dbBadge) dbBadge.textContent = 'DB: Supabase クラウド同期済み';
+  if (remoteList.length > 0) {
+    const merged = new Map();
+    accountStore.accounts.forEach(a => merged.set(a.id, a));
+    remoteList.forEach(a => merged.set(a.id, a));
+    accountStore.accounts = Array.from(merged.values());
+    accountStore.accounts.forEach(a => AccountDB.putAccountIDB(a));
+    if (!accountStore.accounts.some(a => a.id === accountStore.activeId)) {
+      accountStore.activeId = accountStore.accounts[0].id;
+    }
+    gameData = getActiveAccount();
+  } else {
+    for (const acc of accountStore.accounts) {
+      await AccountDB.upsertSupabaseAccount(acc);
+    }
+  }
+  saveGameData();
+  if (showBanner) showBattleBanner('☁️ クラウドDBと同期完了！');
+  return true;
 }
 
 function getPartById(category, id) {
@@ -1489,7 +1902,7 @@ function calcBeyStats(eq) {
 }
 
 /* =========================================================================
-   3. UI更新・効果ON/OFF・画面遷移・横から見た図描画
+   3. UI更新・アカウント操作・効果ON/OFF・画面遷移・横から見た図描画
    ========================================================================= */
 let currentCustomTab = 'blade';
 let currentShopTab = 'blade';
@@ -1503,6 +1916,12 @@ const TYPE_LABELS = {
 };
 
 function updateHeaderUI() {
+  document.getElementById('ui-account-name').textContent = gameData.name;
+  const homeSub = document.getElementById('home-account-sub');
+  if (homeSub) {
+    homeSub.textContent = `現在のアカウント: ${gameData.name} (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`;
+  }
+
   document.getElementById('ui-bcoin').textContent = gameData.bCoin;
   document.getElementById('ui-diamond').textContent = gameData.diamond;
   document.getElementById('ui-ruby').textContent = gameData.ruby;
@@ -1532,6 +1951,143 @@ function toggleEffects() {
     document.getElementById('battle-banner').classList.remove('show');
     clearSparks();
   }
+}
+
+function renderAccountScreen() {
+  updateHeaderUI();
+  const stats = calcBeyStats(gameData.equipped);
+  const savedPresets = gameData.presets.filter(Boolean).length;
+  const ownedCount = ['blade', 'ratchet', 'bit', 'launcher'].reduce(
+    (sum, cat) => sum + ((gameData.owned[cat] || []).length),
+    0
+  );
+
+  document.getElementById('acc-current-name').textContent = gameData.name;
+  document.getElementById('acc-current-id').textContent = `ACCOUNT ID: ${gameData.id}`;
+  document.getElementById('acc-current-stats').innerHTML = `
+    RANK ${gameData.rank} ／ 🪙 ${gameData.bCoin} Bコイン ／ 💎 ${gameData.diamond} ／ ♦️ ${gameData.ruby}<br>
+    装備ベイ: <b>${stats.name}</b>（${gameData.spinDir === 'right' ? '↻ 右回転' : '↺ 左回転'}）<br>
+    所持パーツ: <b>${ownedCount}</b> 個 ／ 倉庫プリセット: <b>${savedPresets} / ${MAX_PRESETS}</b> 枠
+  `;
+
+  const listEl = document.getElementById('account-list-container');
+  listEl.innerHTML = '';
+
+  accountStore.accounts.forEach(acc => {
+    const isCurrent = acc.id === accountStore.activeId;
+    const accBey = calcBeyStats(acc.equipped);
+    const card = document.createElement('div');
+    card.className = `account-item-card ${isCurrent ? 'active-acc' : ''}`;
+    card.innerHTML = `
+      <div>
+        <div style="font-weight:900; font-size:1rem; color:${isCurrent ? 'var(--accent-green)' : '#fff'};">
+          ${escapeHtml(acc.name)} ${isCurrent ? '<span style="font-size:0.75rem;">（使用中）</span>' : ''}
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-sub); margin-top:3px;">
+          RANK ${acc.rank} ・ 🪙 ${acc.bCoin} ・ ベイ: ${escapeHtml(accBey.name)}
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        ${
+          isCurrent
+            ? `<button class="preset-mini-btn" disabled>選択中</button>`
+            : `<button class="btn btn-hangar" style="padding:7px 12px; font-size:0.8rem; flex-direction:row;" onclick="switchAccountById('${acc.id}')">切替</button>`
+        }
+        ${
+          accountStore.accounts.length > 1
+            ? `<button class="preset-mini-btn danger" onclick="deleteAccountById('${acc.id}')">削除</button>`
+            : ''
+        }
+      </div>
+    `;
+    listEl.appendChild(card);
+  });
+}
+
+function createNewAccount() {
+  const input = document.getElementById('new-account-name-input');
+  const rawName = (input.value || '').trim().slice(0, 20);
+  const accName = rawName || `ブレーダー${accountStore.accounts.length + 1}`;
+  const newAcc = createFreshProfile(accName);
+
+  accountStore.accounts.push(newAcc);
+  accountStore.activeId = newAcc.id;
+  gameData = getActiveAccount();
+  input.value = '';
+
+  saveGameData();
+  renderAccountScreen();
+  renderHomeScreen();
+  drawSideView();
+  showBattleBanner(`👤 「${accName}」を作成＆切替！`);
+}
+
+function switchAccountById(accId) {
+  if (!accountStore.accounts.some(a => a.id === accId)) return;
+  saveGameData();
+  accountStore.activeId = accId;
+  gameData = getActiveAccount();
+
+  if (!gameData.effectsOn) {
+    SoundEngine.stopBgm();
+  }
+
+  saveGameData();
+  renderAccountScreen();
+  renderHomeScreen();
+  drawSideView();
+  showBattleBanner(`👤 「${gameData.name}」でログイン！`);
+}
+
+function renameActiveAccount() {
+  const nextName = prompt('新しいブレーダー名を入力してな（最大20文字）:', gameData.name);
+  if (nextName === null) return;
+  const trimmed = nextName.trim().slice(0, 20);
+  if (!trimmed) return;
+  gameData.name = trimmed;
+  saveGameData();
+  renderAccountScreen();
+  renderHomeScreen();
+}
+
+function logoutToGuest() {
+  let guest = accountStore.accounts.find(a => a.id === 'acc_guest');
+  if (!guest) {
+    guest = createFreshProfile('ゲストブレーダー', 'acc_guest');
+    accountStore.accounts.unshift(guest);
+  }
+  switchAccountById(guest.id);
+}
+
+async function deleteAccountById(accId) {
+  if (accountStore.accounts.length <= 1) {
+    alert('最後の1個のアカウントは削除できへんで！');
+    return;
+  }
+  const target = accountStore.accounts.find(a => a.id === accId);
+  if (!target) return;
+  if (!confirm(`アカウント「${target.name}」のセーブデータをDBから削除するん？`)) return;
+
+  accountStore.accounts = accountStore.accounts.filter(a => a.id !== accId);
+  await AccountDB.deleteAccountIDB(accId);
+  if (isSupabaseConfigured()) {
+    await AccountDB.deleteSupabaseAccount(accId);
+  }
+
+  if (accountStore.activeId === accId) {
+    accountStore.activeId = accountStore.accounts[0].id;
+    gameData = getActiveAccount();
+  }
+  saveGameData();
+  renderAccountScreen();
+  renderHomeScreen();
+  drawSideView();
+}
+
+async function syncNowToDB() {
+  saveGameData();
+  await pullFromSupabaseDB(true);
+  renderAccountScreen();
 }
 
 function updateSpinButtonsUI() {
@@ -1711,6 +2267,8 @@ function openScreen(name) {
     renderShopGrid();
   } else if (name === 'index') {
     renderIndexGrid();
+  } else if (name === 'account') {
+    renderAccountScreen();
   }
 }
 
@@ -2375,31 +2933,30 @@ function buildXtremeStadium() {
   gearRingMesh = gearGroup;
   stadiumGroup.add(gearGroup);
 
-  // 下の3つの判定ゾーン（赤エクストリームポケット＆左右黄オーバーポケット：入りやすく調整）
   const xtremeZoneMat = new THREE.MeshStandardMaterial({
-    color: 0xd50000,
-    emissive: 0x9b0000,
-    emissiveIntensity: 0.45,
-    roughness: 0.28
+    color: 0xff1744,
+    emissive: 0xd50000,
+    emissiveIntensity: 0.65,
+    roughness: 0.2
   });
-  const xtremePocket = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.34, 1.55), xtremeZoneMat);
-  xtremePocket.position.set(0, 0.56, 7.35);
+  const xtremePocket = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.42, 2.5), xtremeZoneMat);
+  xtremePocket.position.set(0, 0.56, 6.2);
   stadiumGroup.add(xtremePocket);
 
   const overZoneMat = new THREE.MeshStandardMaterial({
-    color: 0xffd600,
-    emissive: 0xc49a00,
-    emissiveIntensity: 0.42,
-    roughness: 0.28
+    color: 0xffe500,
+    emissive: 0xffab00,
+    emissiveIntensity: 0.6,
+    roughness: 0.2
   });
-  const leftOverPocket = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.34, 1.55), overZoneMat);
-  leftOverPocket.position.set(-4.35, 0.56, 6.25);
-  leftOverPocket.rotation.y = -0.52;
+  const leftOverPocket = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.42, 2.5), overZoneMat);
+  leftOverPocket.position.set(-4.0, 0.56, 5.25);
+  leftOverPocket.rotation.y = -0.46;
   stadiumGroup.add(leftOverPocket);
 
-  const rightOverPocket = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.34, 1.55), overZoneMat);
-  rightOverPocket.position.set(4.35, 0.56, 6.25);
-  rightOverPocket.rotation.y = 0.52;
+  const rightOverPocket = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.42, 2.5), overZoneMat);
+  rightOverPocket.position.set(4.0, 0.56, 5.25);
+  rightOverPocket.rotation.y = 0.46;
   stadiumGroup.add(rightOverPocket);
 
   scene.add(stadiumGroup);
@@ -2946,7 +3503,7 @@ function updateBattlePhysics(dt) {
       f.gearCooldown = 2.8;
       f.gearPhase = 'ride';
       f.gearTimer = nearTopVProtrusion ? 0.95 : 1.15;
-      f.gearSafeTimer = 2.2;
+      f.gearSafeTimer = 1.15;
       spawnSparks(f.pos, 0x00e676);
       SoundEngine.playGearPush();
       showBattleBanner(
@@ -2966,7 +3523,7 @@ function updateBattlePhysics(dt) {
       if (f.gearTimer <= 0) {
         f.gearPhase = 'push';
         f.gearTimer = 0.22;
-        f.gearSafeTimer = 1.6;
+        f.gearSafeTimer = 0.85;
         const toCenter = f.pos.clone().negate().normalize();
         const pushPower = Math.min(11.5, 6.2 * f.stats.gearBoost * (idx === 1 ? 0.85 : 1.0));
         f.vel.copy(toCenter.multiplyScalar(pushPower));
@@ -2991,27 +3548,52 @@ function updateBattlePhysics(dt) {
       f.vel.addScaledVector(tangent, 2.6 * f.stats.speed * dt);
     }
 
+    if (f.pos.z > 2.4 && f.gearPhase === 'none') {
+      const xtremeTarget = new THREE.Vector3(0, 0, 6.2);
+      const leftOverTarget = new THREE.Vector3(-4.0, 0, 5.25);
+      const rightOverTarget = new THREE.Vector3(4.0, 0, 5.25);
+
+      let nearestTarget = null;
+      let nearestDist = 2.65;
+      [xtremeTarget, leftOverTarget, rightOverTarget].forEach(t => {
+        const d = f.pos.distanceTo(t);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestTarget = t;
+        }
+      });
+
+      if (nearestTarget) {
+        const pullDir = nearestTarget.clone().sub(f.pos).normalize();
+        f.vel.addScaledVector(pullDir, 9.5 * dt);
+      }
+    }
+
     const maxSpd = 18.5;
     if (f.vel.length() > maxSpd) f.vel.setLength(maxSpd);
     f.vel.multiplyScalar(1 - 0.3 * dt);
     f.pos.addScaledVector(f.vel, dt);
 
     const newDist = f.pos.length();
-    if (newDist > STADIUM_MAX_R - 0.55) {
+    if (newDist > STADIUM_MAX_R - 1.55) {
       const isGearProtected = (f.gearPhase !== 'none') || (f.gearSafeTimer > 0);
-      if (!isGearProtected && f.pos.z > 4.65 && f.vel.length() > 5.8) {
-        if (Math.abs(f.pos.x) < 1.55) {
+      const speedMag = f.vel.length();
+
+      if (!isGearProtected && f.pos.z > 2.85 && speedMag > 2.0) {
+        if (Math.abs(f.pos.x) < 2.35) {
           endRound(idx === 0 ? 'cpu' : 'player', 'エクストリームフィニッシュ', 3);
           return;
-        } else if (f.pos.x < -2.65 || f.pos.x > 2.65) {
+        } else if ((f.pos.x <= -2.1 && f.pos.x >= -6.9) || (f.pos.x >= 2.1 && f.pos.x <= 6.9)) {
           endRound(idx === 0 ? 'cpu' : 'player', 'オーバーフィニッシュ', 2);
           return;
         }
       }
 
-      const normal = f.pos.clone().normalize();
-      f.pos.copy(normal.clone().multiplyScalar(STADIUM_MAX_R - 0.55));
-      f.vel.reflect(normal).multiplyScalar(0.8);
+      if (newDist > STADIUM_MAX_R - 0.45) {
+        const normal = f.pos.clone().normalize();
+        f.pos.copy(normal.clone().multiplyScalar(STADIUM_MAX_R - 0.45));
+        f.vel.reflect(normal).multiplyScalar(0.8);
+      }
     }
 
     const stabBonus = idx === 0 ? ((f.stats.launcher && f.stats.launcher.stabilityBonus) || 0) : 0;
@@ -3258,6 +3840,7 @@ function animateLoop(now) {
 initThreeJS();
 renderHomeScreen();
 drawSideView();
+initAccountDatabase();
 requestAnimationFrame(animateLoop);
 </script>
 </body>
