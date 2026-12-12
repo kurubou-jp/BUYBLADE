@@ -580,7 +580,6 @@
       font-size: 0.85rem;
     }
 
-    /* ふつうのアカウントフォームUI */
     .auth-container {
       max-width: 480px;
       width: 100%;
@@ -904,6 +903,7 @@
     }
     .gauge-spin { height: 100%; background: var(--accent-cyan); width: 100%; transition: width 0.08s; }
     .gauge-burst { height: 100%; background: var(--accent-red); width: 0%; transition: width 0.08s; }
+    .gauge-load { height: 100%; background: linear-gradient(90deg, #ffab40, #ff3d00); width: 0%; transition: width 0.08s; }
 
     .finish-legend {
       background: rgba(10, 16, 30, 0.82);
@@ -1338,7 +1338,6 @@
       </div>
 
       <div class="auth-container">
-        <!-- ログイン中ステータス表示 -->
         <div id="auth-logged-in-view" class="logged-in-card" style="display:none;">
           <div style="font-size:0.78rem; color:var(--accent-green); font-weight:bold;">● ログイン中</div>
           <div style="font-size:1.35rem; font-weight:900; color:var(--accent-gold);" id="acc-current-name">-</div>
@@ -1348,7 +1347,6 @@
           </button>
         </div>
 
-        <!-- ゲスト時：ログイン / 新規作成フォーム -->
         <form id="auth-form-view" onsubmit="handleAuthSubmit(event)" style="display:flex; flex-direction:column; gap:14px;">
           <div class="auth-mode-tabs">
             <button type="button" id="tab-auth-login" class="auth-mode-btn active" onclick="switchAuthMode('login')">ログイン</button>
@@ -1398,6 +1396,10 @@
             <div class="gauge-label"><span>バースト危険度</span><span id="hud-p-burst-val">0%</span></div>
             <div class="gauge-bg"><div class="gauge-burst" id="hud-p-burst-bar"></div></div>
           </div>
+          <div class="gauge-wrap">
+            <div class="gauge-label"><span style="color:#ffab40;">高負荷ぶっ飛びゲージ</span><span id="hud-p-load-val">0%</span></div>
+            <div class="gauge-bg"><div class="gauge-load" id="hud-p-load-bar"></div></div>
+          </div>
         </div>
 
         <div style="text-align:center;">
@@ -1429,6 +1431,10 @@
           <div class="gauge-wrap">
             <div class="gauge-label"><span>バースト危険度</span><span id="hud-c-burst-val">0%</span></div>
             <div class="gauge-bg"><div class="gauge-burst" id="hud-c-burst-bar"></div></div>
+          </div>
+          <div class="gauge-wrap">
+            <div class="gauge-label"><span style="color:#ffab40;">高負荷ぶっ飛びゲージ</span><span id="hud-c-load-val">0%</span></div>
+            <div class="gauge-bg"><div class="gauge-load" id="hud-c-load-bar"></div></div>
           </div>
         </div>
       </div>
@@ -1540,6 +1546,12 @@ const SoundEngine = {
     this.playTone(heavy ? 190 : 260, 55, heavy ? 0.22 : 0.14, 'square', heavy ? 0.18 : 0.11);
   },
 
+  playOverloadFly() {
+    if (!this.isEnabled()) return;
+    this.playTone(760, 110, 0.34, 'sawtooth', 0.2);
+    setTimeout(() => this.playTone(540, 80, 0.26, 'square', 0.15), 70);
+  },
+
   playGearPush() {
     if (!this.isEnabled()) return;
     this.playTone(300, 780, 0.18, 'sawtooth', 0.12);
@@ -1615,8 +1627,8 @@ const SESSION_KEY = 'BUYBLADE_AUTH_SESSION_V1';
 const GUEST_SAVE_KEY = 'BUYBLADE_GUEST_SAVE_V1';
 const MAX_PRESETS = 8;
 
-let currentAuthMode = 'login'; // 'login' | 'register'
-let authSession = loadSession(); // { id, name, passwordHash } | null
+let currentAuthMode = 'login';
+let authSession = loadSession();
 let gameData = loadInitialGameData();
 
 function createFreshProfile(name = 'ゲスト', id = 'guest') {
@@ -1935,7 +1947,6 @@ async function handleAuthSubmit(ev) {
     const passHash = await hashPassword(username, password);
 
     if (currentAuthMode === 'register') {
-      // 同じユーザー名がすでに使われていないか確認
       const checkRes = await fetch(
         `${SUPABASE_URL}/rest/v1/buyblade_accounts?name=ilike.${encodeURIComponent(username)}&select=id,name`,
         {
@@ -1994,7 +2005,6 @@ async function handleAuthSubmit(ev) {
       drawSideView();
       showBattleBanner(`🎉 「${username}」で登録完了！`);
     } else {
-      // ログイン処理
       const loginRes = await fetch(
         `${SUPABASE_URL}/rest/v1/buyblade_accounts?name=ilike.${encodeURIComponent(username)}&select=id,name,password_hash,profile`,
         {
@@ -2694,7 +2704,7 @@ function jumpToShopTab(cat) {
 }
 
 /* =========================================================================
-   7. Three.js ワイドスタジアム＆リアル造形ベイ
+   7. Three.js ワイドスタジアム（下3ゾーン縮小＆手前調整済み）＆リアル造形ベイ
    ========================================================================= */
 let scene, camera, renderer;
 let stadiumGroup, gearRingMesh;
@@ -2706,6 +2716,12 @@ let sparkParticles = [];
 let cameraMode = 0;
 
 const STADIUM_MAX_R = 6.9;
+
+const POCKET_ZONES = {
+  xtreme: { x: 0, z: 6.75, w: 3.1, h: 0.36, d: 1.55, rotY: 0 },
+  leftOver: { x: -3.55, z: 5.95, w: 2.55, h: 0.36, d: 1.55, rotY: -0.45 },
+  rightOver: { x: 3.55, z: 5.95, w: 2.55, h: 0.36, d: 1.55, rotY: 0.45 }
+};
 
 function initThreeJS() {
   const container = document.getElementById('canvas-container');
@@ -2866,12 +2882,12 @@ function buildXtremeStadium() {
   for (let i = 0; i <= segs; i++) {
     const t = (i / segs) * Math.PI * 2;
     const ang = t - Math.PI / 2;
-    let r = 5.75;
+    let r = 5.65;
 
     const diffTop = Math.atan2(Math.sin(ang), Math.cos(ang));
     if (Math.abs(diffTop) < 0.26) {
       const vFactor = 1.0 - Math.abs(diffTop) / 0.26;
-      r = 5.75 - vFactor * 1.45;
+      r = 5.65 - vFactor * 1.45;
     }
 
     const x = Math.sin(ang) * r;
@@ -2903,8 +2919,10 @@ function buildXtremeStadium() {
     emissiveIntensity: 0.65,
     roughness: 0.2
   });
-  const xtremePocket = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.42, 2.5), xtremeZoneMat);
-  xtremePocket.position.set(0, 0.56, 6.2);
+  const xz = POCKET_ZONES.xtreme;
+  const xtremePocket = new THREE.Mesh(new THREE.BoxGeometry(xz.w, xz.h, xz.d), xtremeZoneMat);
+  xtremePocket.position.set(xz.x, getBowlHeight(Math.hypot(xz.x, xz.z)) + 0.22, xz.z);
+  xtremePocket.rotation.y = xz.rotY;
   stadiumGroup.add(xtremePocket);
 
   const overZoneMat = new THREE.MeshStandardMaterial({
@@ -2913,14 +2931,16 @@ function buildXtremeStadium() {
     emissiveIntensity: 0.6,
     roughness: 0.2
   });
-  const leftOverPocket = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.42, 2.5), overZoneMat);
-  leftOverPocket.position.set(-4.0, 0.56, 5.25);
-  leftOverPocket.rotation.y = -0.46;
+  const lz = POCKET_ZONES.leftOver;
+  const leftOverPocket = new THREE.Mesh(new THREE.BoxGeometry(lz.w, lz.h, lz.d), overZoneMat);
+  leftOverPocket.position.set(lz.x, getBowlHeight(Math.hypot(lz.x, lz.z)) + 0.22, lz.z);
+  leftOverPocket.rotation.y = lz.rotY;
   stadiumGroup.add(leftOverPocket);
 
-  const rightOverPocket = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.42, 2.5), overZoneMat);
-  rightOverPocket.position.set(4.0, 0.56, 5.25);
-  rightOverPocket.rotation.y = 0.46;
+  const rz = POCKET_ZONES.rightOver;
+  const rightOverPocket = new THREE.Mesh(new THREE.BoxGeometry(rz.w, rz.h, rz.d), overZoneMat);
+  rightOverPocket.position.set(rz.x, getBowlHeight(Math.hypot(rz.x, rz.z)) + 0.22, rz.z);
+  rightOverPocket.rotation.y = rz.rotY;
   stadiumGroup.add(rightOverPocket);
 
   scene.add(stadiumGroup);
@@ -3136,22 +3156,22 @@ function rebuildPreviewBey() {
   scene.add(previewBeyGroup);
 }
 
-function spawnSparks(pos, colorHex = 0xffd740) {
+function spawnSparks(pos, colorHex = 0xffd740, count = 8) {
   if (!gameData.effectsOn) return;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < count; i++) {
     const sp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 6, 6),
+      new THREE.SphereGeometry(0.09, 6, 6),
       new THREE.MeshBasicMaterial({ color: colorHex })
     );
     sp.position.copy(pos);
     sp.position.y += 0.5;
     scene.add(sp);
     const ang = Math.random() * Math.PI * 2;
-    const spd = 4 + Math.random() * 6;
+    const spd = 4.5 + Math.random() * 7.5;
     sparkParticles.push({
       mesh: sp,
-      vel: new THREE.Vector3(Math.cos(ang) * spd, 3 + Math.random() * 4, Math.sin(ang) * spd),
-      life: 0.35
+      vel: new THREE.Vector3(Math.cos(ang) * spd, 3.5 + Math.random() * 5, Math.sin(ang) * spd),
+      life: 0.42
     });
   }
 }
@@ -3261,7 +3281,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* =========================================================================
-   9. バトルロジック
+   9. バトルロジック（高負荷ぶっ飛び演出＆下方向弾き飛び追加）
    ========================================================================= */
 const battleState = {
   mode: 'preview',
@@ -3386,6 +3406,10 @@ function spawnFighters(playerPower) {
     maxSpin: pMaxSpin,
     burstGauge: 0,
     maxBurst: 280 + battleState.playerStats.burstRes * 9.0,
+    loadGauge: 0,
+    maxLoad: 100,
+    flyingDown: false,
+    flyTimer: 0,
     gearCooldown: 0,
     gearPhase: 'none',
     gearTimer: 0,
@@ -3404,6 +3428,10 @@ function spawnFighters(playerPower) {
     maxSpin: cMaxSpin,
     burstGauge: 0,
     maxBurst: 250 + battleState.cpuStats.burstRes * 8.0,
+    loadGauge: 0,
+    maxLoad: 100,
+    flyingDown: false,
+    flyTimer: 0,
     gearCooldown: 0,
     gearPhase: 'none',
     gearTimer: 0,
@@ -3419,6 +3447,32 @@ function showBattleBanner(text) {
   el.classList.add('show');
   clearTimeout(el._hideTimer);
   el._hideTimer = setTimeout(() => el.classList.remove('show'), 1150);
+}
+
+function triggerDownwardFlyOut(victimObj, winnerKey, idx) {
+  if (victimObj.flyingDown) return;
+  victimObj.flyingDown = true;
+  victimObj.gearPhase = 'none';
+  victimObj.flyTimer = 0.85;
+
+  SoundEngine.playOverloadFly();
+  spawnSparks(victimObj.pos, 0xff3d00, 18);
+  showBattleBanner(idx === 0 ? '💥 超高負荷！下へぶっ飛び!!' : '💥 CPが高負荷で下へぶっ飛び!!');
+
+  const sideBias = (Math.random() - 0.5) * 7.5;
+  victimObj.vel.set(sideBias, 0, 17.5);
+  victimObj.mesh.rotation.x = 0.55;
+  victimObj.mesh.rotation.z = sideBias * 0.08;
+
+  setTimeout(() => {
+    if (battleState.mode !== 'fighting') return;
+    const isCenter = Math.abs(victimObj.pos.x) < 2.2;
+    if (isCenter) {
+      endRound(winnerKey, '高負荷ぶっ飛びエクストリーム', 3);
+    } else {
+      endRound(winnerKey, '高負荷ぶっ飛びオーバー', 2);
+    }
+  }, 560);
 }
 
 function triggerBurstEffect(beyObj) {
@@ -3457,24 +3511,38 @@ function updateBattlePhysics(dt) {
     if (f.gearCooldown > 0) f.gearCooldown -= dt;
     if (f.gearSafeTimer > 0) f.gearSafeTimer -= dt;
 
+    if (!f.flyingDown && f.loadGauge > 0) {
+      f.loadGauge = Math.max(0, f.loadGauge - 8.5 * dt);
+    }
+
     const distFromCenter = f.pos.length();
     const inCenterGroove = distFromCenter >= 0.85 && distFromCenter <= 1.85;
 
-    const nearTopVProtrusion = (f.pos.z < -2.5 && Math.abs(f.pos.x) < 1.9 && distFromCenter >= 3.8 && distFromCenter <= 6.0);
-    const onOuterGear = (distFromCenter >= 5.25 && distFromCenter <= 6.15);
+    const nearTopVProtrusion = (!f.flyingDown && f.pos.z < -2.5 && Math.abs(f.pos.x) < 1.9 && distFromCenter >= 3.8 && distFromCenter <= 6.0);
+    const onOuterGear = (!f.flyingDown && distFromCenter >= 5.25 && distFromCenter <= 6.15);
 
     if ((nearTopVProtrusion || onOuterGear) && f.gearCooldown <= 0 && f.gearPhase === 'none') {
       f.gearCooldown = 2.8;
       f.gearPhase = 'ride';
       f.gearTimer = nearTopVProtrusion ? 0.95 : 1.15;
       f.gearSafeTimer = 1.15;
-      spawnSparks(f.pos, 0x00e676);
+      spawnSparks(f.pos, 0x00e676, 8);
       SoundEngine.playGearPush();
       showBattleBanner(
         nearTopVProtrusion
           ? (idx === 0 ? '⚡ YOU: LONG V-GEAR RIDE!!' : '🔥 CP: LONG V-GEAR RIDE!')
           : (idx === 0 ? '⚡ YOU: LONG GEAR RIDE!!' : '🔥 CP: LONG GEAR RIDE!')
       );
+    }
+
+    if (f.flyingDown) {
+      f.vel.z = Math.min(24.0, f.vel.z + 22.0 * dt);
+      f.pos.addScaledVector(f.vel, dt);
+      const surfaceY = getBowlHeight(f.pos.length()) + (1.0 - Math.max(0, f.flyTimer)) * 0.9;
+      f.mesh.position.set(f.pos.x, surfaceY, f.pos.z);
+      f.mesh.rotation.y += f.spinSign * 36 * dt;
+      f.flyTimer -= dt;
+      return;
     }
 
     if (f.gearPhase === 'ride') {
@@ -3491,7 +3559,7 @@ function updateBattlePhysics(dt) {
         const toCenter = f.pos.clone().negate().normalize();
         const pushPower = Math.min(11.5, 6.2 * f.stats.gearBoost * (idx === 1 ? 0.85 : 1.0));
         f.vel.copy(toCenter.multiplyScalar(pushPower));
-        spawnSparks(f.pos, 0xffd740);
+        spawnSparks(f.pos, 0xffd740, 8);
         showBattleBanner(idx === 0 ? '💥 CENTER PUSH!!' : '🔥 CP PUSH!!');
       }
     } else if (f.gearPhase === 'push') {
@@ -3512,13 +3580,13 @@ function updateBattlePhysics(dt) {
       f.vel.addScaledVector(tangent, 2.6 * f.stats.speed * dt);
     }
 
-    if (f.pos.z > 2.4 && f.gearPhase === 'none') {
-      const xtremeTarget = new THREE.Vector3(0, 0, 6.2);
-      const leftOverTarget = new THREE.Vector3(-4.0, 0, 5.25);
-      const rightOverTarget = new THREE.Vector3(4.0, 0, 5.25);
+    if (f.pos.z > 3.6 && f.gearPhase === 'none') {
+      const xtremeTarget = new THREE.Vector3(POCKET_ZONES.xtreme.x, 0, POCKET_ZONES.xtreme.z);
+      const leftOverTarget = new THREE.Vector3(POCKET_ZONES.leftOver.x, 0, POCKET_ZONES.leftOver.z);
+      const rightOverTarget = new THREE.Vector3(POCKET_ZONES.rightOver.x, 0, POCKET_ZONES.rightOver.z);
 
       let nearestTarget = null;
-      let nearestDist = 2.65;
+      let nearestDist = 1.85;
       [xtremeTarget, leftOverTarget, rightOverTarget].forEach(t => {
         const d = f.pos.distanceTo(t);
         if (d < nearestDist) {
@@ -3529,7 +3597,7 @@ function updateBattlePhysics(dt) {
 
       if (nearestTarget) {
         const pullDir = nearestTarget.clone().sub(f.pos).normalize();
-        f.vel.addScaledVector(pullDir, 9.5 * dt);
+        f.vel.addScaledVector(pullDir, 7.5 * dt);
       }
     }
 
@@ -3539,15 +3607,18 @@ function updateBattlePhysics(dt) {
     f.pos.addScaledVector(f.vel, dt);
 
     const newDist = f.pos.length();
-    if (newDist > STADIUM_MAX_R - 1.55) {
+    if (newDist > STADIUM_MAX_R - 1.2) {
       const isGearProtected = (f.gearPhase !== 'none') || (f.gearSafeTimer > 0);
       const speedMag = f.vel.length();
 
-      if (!isGearProtected && f.pos.z > 2.85 && speedMag > 2.0) {
-        if (Math.abs(f.pos.x) < 2.35) {
+      if (!isGearProtected && f.pos.z > 4.6 && speedMag > 2.2) {
+        if (Math.abs(f.pos.x - POCKET_ZONES.xtreme.x) < 1.55) {
           endRound(idx === 0 ? 'cpu' : 'player', 'エクストリームフィニッシュ', 3);
           return;
-        } else if ((f.pos.x <= -2.1 && f.pos.x >= -6.9) || (f.pos.x >= 2.1 && f.pos.x <= 6.9)) {
+        } else if (
+          Math.abs(f.pos.x - POCKET_ZONES.leftOver.x) < 1.45 ||
+          Math.abs(f.pos.x - POCKET_ZONES.rightOver.x) < 1.45
+        ) {
           endRound(idx === 0 ? 'cpu' : 'player', 'オーバーフィニッシュ', 2);
           return;
         }
@@ -3593,7 +3664,7 @@ function updateBattlePhysics(dt) {
       battleState.hitCooldown = 0.2;
       const midPt = playerBeyObj.pos.clone().add(cpuBeyObj.pos).multiplyScalar(0.5);
       midPt.y = getBowlHeight(midPt.length());
-      spawnSparks(midPt, 0xffab40);
+      spawnSparks(midPt, 0xffab40, 10);
 
       const relSpeed = playerBeyObj.vel.clone().sub(cpuBeyObj.vel).length();
       const impact = Math.max(5.0, relSpeed);
@@ -3613,6 +3684,23 @@ function updateBattlePhysics(dt) {
 
       playerBeyObj.burstGauge += dmgToP * 0.25;
       cpuBeyObj.burstGauge += dmgToC * 0.45;
+
+      const loadGainP = impact * (cpuBeyObj.stats.atk / Math.max(18, playerBeyObj.stats.def)) * 1.45;
+      const loadGainC = impact * (playerBeyObj.stats.atk / Math.max(16, cpuBeyObj.stats.def)) * 1.65 * playerBeyObj.critMult;
+
+      playerBeyObj.loadGauge = Math.min(playerBeyObj.maxLoad, playerBeyObj.loadGauge + loadGainP);
+      cpuBeyObj.loadGauge = Math.min(cpuBeyObj.maxLoad, cpuBeyObj.loadGauge + loadGainC);
+
+      if (playerBeyObj.loadGauge >= playerBeyObj.maxLoad) {
+        triggerDownwardFlyOut(playerBeyObj, 'cpu', 0);
+        updateBattleGaugesHUD();
+        return;
+      }
+      if (cpuBeyObj.loadGauge >= cpuBeyObj.maxLoad) {
+        triggerDownwardFlyOut(cpuBeyObj, 'player', 1);
+        updateBattleGaugesHUD();
+        return;
+      }
 
       if (playerBeyObj.burstGauge >= playerBeyObj.maxBurst) {
         triggerBurstEffect(playerBeyObj);
@@ -3636,16 +3724,22 @@ function updateBattleGaugesHUD() {
   const cSpinPct = Math.max(0, Math.min(100, Math.round((cpuBeyObj.spin / cpuBeyObj.maxSpin) * 100)));
   const pBurstPct = Math.max(0, Math.min(100, Math.round((playerBeyObj.burstGauge / playerBeyObj.maxBurst) * 100)));
   const cBurstPct = Math.max(0, Math.min(100, Math.round((cpuBeyObj.burstGauge / cpuBeyObj.maxBurst) * 100)));
+  const pLoadPct = Math.max(0, Math.min(100, Math.round((playerBeyObj.loadGauge / playerBeyObj.maxLoad) * 100)));
+  const cLoadPct = Math.max(0, Math.min(100, Math.round((cpuBeyObj.loadGauge / cpuBeyObj.maxLoad) * 100)));
 
   document.getElementById('hud-p-spin-val').textContent = `${pSpinPct}%`;
   document.getElementById('hud-p-spin-bar').style.width = `${pSpinPct}%`;
   document.getElementById('hud-p-burst-val').textContent = `${pBurstPct}%`;
   document.getElementById('hud-p-burst-bar').style.width = `${pBurstPct}%`;
+  document.getElementById('hud-p-load-val').textContent = `${pLoadPct}%`;
+  document.getElementById('hud-p-load-bar').style.width = `${pLoadPct}%`;
 
   document.getElementById('hud-c-spin-val').textContent = `${cSpinPct}%`;
   document.getElementById('hud-c-spin-bar').style.width = `${cSpinPct}%`;
   document.getElementById('hud-c-burst-val').textContent = `${cBurstPct}%`;
   document.getElementById('hud-c-burst-bar').style.width = `${cBurstPct}%`;
+  document.getElementById('hud-c-load-val').textContent = `${cLoadPct}%`;
+  document.getElementById('hud-c-load-bar').style.width = `${cLoadPct}%`;
 }
 
 function updateBattleScoreHUD() {
