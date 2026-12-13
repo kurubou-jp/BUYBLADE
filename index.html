@@ -1434,9 +1434,9 @@
     // =========================================================================
     // 2. セーブデータ・アカウント管理
     // =========================================================================
-    const STORAGE_ACCOUNTS_KEY = "buybladet_accounts_v1";
-    const STORAGE_ACTIVE_USER_KEY = "buybladet_active_user_v1";
-    const STORAGE_GUEST_KEY = "buybladet_guest_save_v1";
+    const STORAGE_ACCOUNTS_KEY = "buyblade_accounts_v1";
+    const STORAGE_ACTIVE_USER_KEY = "buyblade_active_user_v1";
+    const STORAGE_GUEST_KEY = "buyblade_guest_save_v1";
 
     function createDefaultSaveData() {
       return {
@@ -1621,7 +1621,6 @@
         <span style="color:#fbbf24;">耐バースト ${stats.burstRes}</span>
       `;
 
-      // カスタマイズ回転方向＆サイドビュー
       const rightBtn = document.getElementById("btn-spin-right");
       const leftBtn = document.getElementById("btn-spin-left");
       const spinDesc = document.getElementById("spin-direction-desc");
@@ -1637,10 +1636,6 @@
       document.getElementById("sideview-summary").textContent = `${beyName} (${saveData.spinDirection === "right" ? "右回転" : "左回転"})`;
       drawSideViewCanvas(eq);
 
-      // 変換所ボタン状態更新
-      updateExchangeUI();
-
-      // 倉庫ヘッダー情報
       const nowNameEl = document.getElementById("hangar-now-name");
       if (nowNameEl) {
         nowNameEl.textContent = beyName;
@@ -1662,7 +1657,6 @@
       if (screenId === "custom") renderCustomItems();
       if (screenId === "hangar") renderHangarPresets();
       if (screenId === "shop") renderShopItems();
-      if (screenId === "exchange") updateExchangeUI();
       if (screenId === "index") renderIndexItems();
       if (screenId === "account") renderAccountScreen();
     }
@@ -1680,106 +1674,23 @@
     }
 
     // =========================================================================
-    // 4. 通貨変換所（100コイン → 1ダイヤ / 5ダイヤ → 1ルビー）
+    // 4. 通常ガチャ（500 Bコイン）
     // =========================================================================
-    function updateExchangeUI() {
-      const btnCoin1 = document.getElementById("btn-ex-coin-1");
-      const btnCoinMax = document.getElementById("btn-ex-coin-max");
-      const btnDia1 = document.getElementById("btn-ex-dia-1");
-      const btnDiaMax = document.getElementById("btn-ex-dia-max");
-      if (!btnCoin1) return;
-
-      const maxDiamonds = Math.floor(saveData.bcoin / 100);
-      btnCoin1.disabled = maxDiamonds < 1;
-      btnCoinMax.disabled = maxDiamonds < 1;
-      btnCoinMax.textContent = maxDiamonds >= 1 ? `まとめて変換 (+${maxDiamonds}💎)` : "まとめて変換";
-
-      const maxRubies = Math.floor(saveData.diamond / 5);
-      btnDia1.disabled = maxRubies < 1;
-      btnDiaMax.disabled = maxRubies < 1;
-      btnDiaMax.textContent = maxRubies >= 1 ? `まとめて変換 (+${maxRubies}♦️)` : "まとめて変換";
-    }
-
-    function exchangeCurrency(type, mode) {
-      if (type === "coinToDiamond") {
-        const available = Math.floor(saveData.bcoin / 100);
-        if (available < 1) {
-          alert("Bコインが100枚足りへんで！");
-          return;
-        }
-        const count = mode === "max" ? available : 1;
-        saveData.bcoin -= count * 100;
-        saveData.diamond += count;
-        persistSaveData();
-        updateAllUI();
-        showBanner(`🪙 ${count * 100}コイン ➔ 💎 ${count}ダイヤに変換！`, "#38bdf8");
-      } else if (type === "diamondToRuby") {
-        const available = Math.floor(saveData.diamond / 5);
-        if (available < 1) {
-          alert("ダイヤが5個足りへんで！");
-          return;
-        }
-        const count = mode === "max" ? available : 1;
-        saveData.diamond -= count * 5;
-        saveData.ruby += count;
-        persistSaveData();
-        updateAllUI();
-        showBanner(`💎 ${count * 5}ダイヤ ➔ ♦️ ${count}ルビーに変換！`, "#ff5252");
-      }
-    }
-
-    // =========================================================================
-    // 5. 通常ガチャ / プレミアムガチャ / ゴールドガチャ
-    // =========================================================================
-    function pullGacha(tier = "normal") {
-      const configs = {
-        normal: {
-          title: "🎰 通常ガチャ結果",
-          currencyKey: "bcoin",
-          cost: 500,
-          currencyName: "Bコイン",
-          weights: { N: 55, R: 30, SR: 12, SSR: 3 },
-          dupRefund: { currencyKey: "bcoin", amount: 200, label: "+200 Bコイン" }
-        },
-        premium: {
-          title: "💎 プレミアムガチャ結果",
-          currencyKey: "diamond",
-          cost: 1,
-          currencyName: "ダイヤ",
-          weights: { N: 0, R: 45, SR: 40, SSR: 15 },
-          dupRefund: { currencyKey: "bcoin", amount: 600, label: "+600 Bコイン" }
-        },
-        gold: {
-          title: "♦️ ゴールドガチャ結果",
-          currencyKey: "ruby",
-          cost: 1,
-          currencyName: "ルビー",
-          weights: { N: 0, R: 0, SR: 65, SSR: 35 },
-          dupRefund: { currencyKey: "diamond", amount: 2, label: "+2 ダイヤ" }
-        }
-      };
-
-      const cfg = configs[tier] || configs.normal;
-      if (saveData[cfg.currencyKey] < cfg.cost) {
-        alert(`${cfg.currencyName}が足りへんで！（必要: ${cfg.cost}）`);
+    function pullNormalGacha() {
+      const cost = 500;
+      if (saveData.bcoin < cost) {
+        alert("Bコインが足りへんで！（必要: 500コイン）");
         return;
       }
 
-      saveData[cfg.currencyKey] -= cfg.cost;
+      saveData.bcoin -= cost;
 
-      // レアリティ抽選
       const roll = Math.random() * 100;
       let targetRarity = "N";
-      let acc = 0;
-      for (const r of ["N", "R", "SR", "SSR"]) {
-        acc += cfg.weights[r];
-        if (roll < acc) {
-          targetRarity = r;
-          break;
-        }
-      }
+      if (roll < 3) targetRarity = "SSR";
+      else if (roll < 15) targetRarity = "SR";
+      else if (roll < 45) targetRarity = "R";
 
-      // 全カテゴリーから対象レアリティのパーツを抽出
       const allEntries = [];
       for (const cat of ["blade", "ratchet", "bit", "launcher"]) {
         for (const item of DB[cat]) {
@@ -1799,15 +1710,13 @@
         ownedList.push(picked.item.id);
         extraText = "✨ NEW GET!!";
       } else {
-        saveData[cfg.dupRefund.currencyKey] += cfg.dupRefund.amount;
-        extraText = `所持済みのため変換: ${cfg.dupRefund.label}`;
+        saveData.bcoin += 200;
+        extraText = "所持済みのため変換: +200 Bコイン";
       }
 
       persistSaveData();
       updateAllUI();
 
-      // モーダル表示
-      document.getElementById("gacha-modal-heading").textContent = cfg.title;
       const rBadge = document.getElementById("gacha-res-rarity");
       rBadge.textContent = picked.item.rarity;
       rBadge.className = `rarity rarity-${picked.item.rarity}`;
@@ -1822,7 +1731,7 @@
     }
 
     // =========================================================================
-    // 6. カスタマイズ / ショップ / 図鑑 / ベイ倉庫 / アカウント画面描画
+    // 5. カスタマイズ / ショップ / 図鑑 / ベイ倉庫 / アカウント画面描画
     // =========================================================================
     function renderStatBarsHTML(item, category) {
       if (category === "launcher") {
@@ -1971,7 +1880,7 @@
     }
 
     // =========================================================================
-    // 7. ベイ倉庫（プリセット8枠）
+    // 6. ベイ倉庫（プリセット8枠）
     // =========================================================================
     function renderHangarPresets() {
       const usedCount = saveData.presets.filter(Boolean).length;
@@ -2071,7 +1980,7 @@
     }
 
     // =========================================================================
-    // 8. アカウント登録・ログイン
+    // 7. アカウント登録・ログイン
     // =========================================================================
     function switchAuthMode(mode) {
       currentAuthMode = mode;
@@ -2157,7 +2066,7 @@
     }
 
     // =========================================================================
-    // 9. サイドビューキャンバス描画
+    // 8. サイドビューキャンバス描画
     // =========================================================================
     function drawSideViewCanvas(eq) {
       const canvas = document.getElementById("sideview-canvas");
@@ -2166,7 +2075,6 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       const cx = canvas.width / 2;
-      // 地面ライン
       ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -2174,7 +2082,6 @@
       ctx.lineTo(canvas.width - 40, 104);
       ctx.stroke();
 
-      // ビット（下部）
       ctx.fillStyle = eq.bit.color || "#38bdf8";
       ctx.beginPath();
       ctx.moveTo(cx - 16, 72);
@@ -2184,20 +2091,17 @@
       ctx.closePath();
       ctx.fill();
 
-      // ラチェット（中部）
       const rHeight = eq.ratchet.height === 80 ? 24 : 18;
       const rTop = 72 - rHeight;
       ctx.fillStyle = eq.ratchet.color || "#94a3b8";
       ctx.fillRect(cx - 42, rTop, 84, rHeight);
 
-      // ブレード（上部）
       const bTop = rTop - 20;
       ctx.fillStyle = eq.blade.color || "#00e5ff";
       ctx.beginPath();
       ctx.roundRect(cx - 78, bTop, 156, 20, 8);
       ctx.fill();
 
-      // ラベル表示
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "left";
@@ -2207,7 +2111,7 @@
     }
 
     // =========================================================================
-    // 10. Three.js 3Dスタジアム＆ベイバトルエンジン
+    // 9. Three.js 3Dスタジアム＆ベイバトルエンジン
     // =========================================================================
     let scene, camera, renderer;
     let stadiumGroup, playerShowcaseGroup;
@@ -2251,7 +2155,6 @@
     function buildStadiumMesh() {
       stadiumGroup = new THREE.Group();
 
-      // 外枠アリーナ
       const outerGeo = new THREE.CylinderGeometry(9.6, 10.2, 1.8, 48, 1, true);
       const outerMat = new THREE.MeshStandardMaterial({
         color: 0x1e293b,
@@ -2263,7 +2166,6 @@
       outerWall.position.y = 0.7;
       stadiumGroup.add(outerWall);
 
-      // スタジアム床（すり鉢風）
       const floorGeo = new THREE.CircleGeometry(9.5, 48);
       const floorMat = new THREE.MeshStandardMaterial({
         color: 0x0f172a,
@@ -2274,7 +2176,6 @@
       floor.rotation.x = -Math.PI / 2;
       stadiumGroup.add(floor);
 
-      // エクストリームライン（緑ギアリング）
       const gearRingGeo = new THREE.RingGeometry(6.7, 7.25, 48);
       const gearRingMat = new THREE.MeshBasicMaterial({
         color: 0x00e676,
@@ -2285,7 +2186,6 @@
       gearRing.position.y = 0.03;
       stadiumGroup.add(gearRing);
 
-      // 赤エクストリームゾーン（奥側 3pt）
       const extremeGeo = new THREE.RingGeometry(7.3, 9.4, 24, 1, Math.PI * 0.32, Math.PI * 0.36);
       const extremeMat = new THREE.MeshBasicMaterial({ color: 0xff1744, side: THREE.DoubleSide });
       const extremeZone = new THREE.Mesh(extremeGeo, extremeMat);
@@ -2293,7 +2193,6 @@
       extremeZone.position.y = 0.04;
       stadiumGroup.add(extremeZone);
 
-      // 黄オーバーゾーン（左右 2pt）
       const overMat = new THREE.MeshBasicMaterial({ color: 0xffe500, side: THREE.DoubleSide });
       const overLeft = new THREE.Mesh(new THREE.RingGeometry(7.3, 9.4, 20, 1, Math.PI * 0.85, Math.PI * 0.3), overMat);
       overLeft.rotation.x = -Math.PI / 2;
@@ -2311,7 +2210,6 @@
     function createBey3DModel(eq) {
       const group = new THREE.Group();
 
-      // ビット
       const bitGeo = new THREE.ConeGeometry(0.32, 0.55, 16);
       bitGeo.rotateX(Math.PI);
       const bitMat = new THREE.MeshStandardMaterial({ color: eq.bit.color || "#38bdf8", metalness: 0.4, roughness: 0.3 });
@@ -2319,7 +2217,6 @@
       bitMesh.position.y = 0.28;
       group.add(bitMesh);
 
-      // ラチェット
       const rH = eq.ratchet.height === 80 ? 0.36 : 0.26;
       const rGeo = new THREE.CylinderGeometry(0.75, 0.68, rH, eq.ratchet.blades || 6);
       const rMat = new THREE.MeshStandardMaterial({ color: eq.ratchet.color || "#94a3b8", metalness: 0.6, roughness: 0.3 });
@@ -2327,7 +2224,6 @@
       rMesh.position.y = 0.55 + rH / 2;
       group.add(rMesh);
 
-      // ブレード
       const bGeo = new THREE.CylinderGeometry(1.22, 1.05, 0.34, 12);
       const bMat = new THREE.MeshStandardMaterial({
         color: eq.blade.color || "#00e5ff",
@@ -2352,7 +2248,7 @@
     }
 
     // =========================================================================
-    // 11. バトル進行・シュート・物理シミュレーション
+    // 10. バトル進行・シュート・物理シミュレーション
     // =========================================================================
     const battleState = {
       active: false,
@@ -2401,7 +2297,7 @@
       const animateWinder = () => {
         if (shootLocked) return;
         shootPhase += 0.085;
-        const ratio = (Math.sin(shootPhase) + 1) / 2; // 0〜1
+        const ratio = (Math.sin(shootPhase) + 1) / 2;
         const cordW = Math.round(60 + ratio * 260);
         document.getElementById("launcher-cord").style.width = `${cordW}px`;
         document.getElementById("launcher-handle").style.left = `${112 + cordW}px`;
@@ -2418,7 +2314,7 @@
       cancelAnimationFrame(shootAnimId);
 
       const ratio = (Math.sin(shootPhase) + 1) / 2;
-      const shootPower = 0.72 + ratio * 0.48; // 0.72 〜 1.20
+      const shootPower = 0.72 + ratio * 0.48;
       overlay.classList.remove("active");
       launchBattleRound(shootPower);
     }
@@ -2498,13 +2394,11 @@
       if (!p || !c) return;
 
       for (const f of [p, c]) {
-        // 中心へのすり鉢引力
         const dist = Math.hypot(f.x, f.z) || 0.001;
         const pull = 0.0024 + (100 - f.spin) * 0.000018;
         f.vx -= (f.x / dist) * pull;
         f.vz -= (f.z / dist) * pull;
 
-        // 緑ギアライン加速（Xダッシュ）
         if (dist > 6.55 && dist < 7.35 && f.spin > 25) {
           const tx = -f.z / dist;
           const tz = f.x / dist;
@@ -2521,17 +2415,14 @@
         f.x += f.vx;
         f.z += f.vz;
 
-        // スタミナ減少
         const decay = Math.max(0.025, 0.075 - f.stats.sta * 0.00045);
         f.spin = Math.max(0, f.spin - decay);
 
-        // 回転アニメーション
         const rotDir = f.spinDir === "left" ? -1 : 1;
         f.mesh.rotation.y += (0.12 + f.spin * 0.005) * rotDir;
         f.mesh.position.set(f.x, 0, f.z);
       }
 
-      // ベイ同士の衝突判定
       const dx = c.x - p.x;
       const dz = c.z - p.z;
       const d = Math.hypot(dx, dz);
@@ -2553,7 +2444,6 @@
         c.vx += nx * pKnock;
         c.vz += nz * pKnock;
 
-        // バースト・高負荷蓄積
         const pBurstDmg = Math.max(2, (c.stats.atk * 0.22 - p.stats.burstRes * 0.12) + relSpeed * 18);
         const cBurstDmg = Math.max(2, (p.stats.atk * 0.22 - c.stats.burstRes * 0.12) + relSpeed * 18);
         p.burst = Math.min(100, p.burst + pBurstDmg);
@@ -2569,7 +2459,6 @@
 
       updateBattleGaugesHUD();
 
-      // 勝敗・決着判定
       if (p.burst >= 100) return endRound(false, 2, "BURST FINISH!! (CP +2pt)");
       if (c.burst >= 100) return endRound(true, 2, "BURST FINISH!! (+2pt)");
 
@@ -2720,7 +2609,7 @@
     }
 
     // =========================================================================
-    // 12. メインアニメーションループ＆起動
+    // 11. メインアニメーションループ＆起動
     // =========================================================================
     function animate() {
       requestAnimationFrame(animate);
