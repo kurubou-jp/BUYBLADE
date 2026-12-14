@@ -1132,24 +1132,22 @@
     <div id="screen-account" class="screen">
       <div class="panel-screen">
         <div class="panel-header">
-          <div class="panel-title">🔐 アカウント設定</div>
+          <div class="panel-title">🔐 アカウントログイン / 新規登録</div>
           <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
         </div>
 
-        <div class="auth-card" style="display:flex; flex-direction:column; gap:16px;">
+        <div class="auth-card">
           <div id="auth-logged-in-view" style="display:none; flex-direction:column; gap:14px;">
-            <div style="font-size:0.9rem; color:#94a3b8;">現在のアカウント</div>
+            <div style="font-size:0.9rem; color:#94a3b8;">現在ログイン中のアカウント</div>
             <div style="font-size:1.45rem; font-weight:900; color:#38bdf8;" id="acc-current-name">-</div>
             <div id="acc-current-stats" style="font-size:0.86rem; color:#cbd5e1; line-height:1.7; background:rgba(2,6,23,0.55); padding:12px 14px; border-radius:12px;"></div>
-            <button type="button" class="btn btn-back" style="width:100%;" onclick="logoutAccount()">
-              🚪 ログアウトする
-            </button>
+            <button class="btn btn-back" style="width:100%;" onclick="logoutAccount()">🚪 ログアウトする</button>
           </div>
 
           <div id="auth-form-view" style="display:flex; flex-direction:column; gap:14px;">
             <div class="auth-mode-tabs">
               <button type="button" id="tab-auth-login" class="tab-btn active" onclick="switchAuthMode('login')">ログイン</button>
-              <button type="button" id="tab-auth-register" class="tab-btn" onclick="switchAuthMode('register')">新規登録（1つ）</button>
+              <button type="button" id="tab-auth-register" class="tab-btn" onclick="switchAuthMode('register')">新規登録</button>
             </div>
 
             <div id="auth-mode-desc" style="font-size:0.84rem; color:#94a3b8; line-height:1.5;">
@@ -1295,9 +1293,6 @@
   </div>
 </div>
 <script>
-  
-const MAX_RANK = 50;
-
 /* =========================================================================
    0. Web Audio API 効果音＆BGMシステム
    ========================================================================= */
@@ -1421,419 +1416,203 @@ function ensurePartsDbLoaded() {
 }
 /*DBkannrenn*/
 function getPartById(category, id) {
-  const list = (typeof PARTS_DB !== 'undefined' && PARTS_DB && Array.isArray(PARTS_DB[category]))
-    ? PARTS_DB[category]
-    : [];
-  return list.find(p => p && p.id === id) || list[0] || {
-    id: id || 'default',
-    name: 'プロト',
-    atk: 10,
-    def: 10,
-    sta: 10,
-    burstRes: 10,
-    speed: 1.3,
-    gearBoost: 1.6
+  if (!ensurePartsDbLoaded()) return null;
+  const list = DB[category];
+  if (!Array.isArray(list) || list.length === 0) {
+    partsDbErrorMessage = `通信エラー: ${category} のパーツデータが取得できへんかったで。`;
+    alert(partsDbErrorMessage);
+    return null;
+  }
+  return list.find(item => item.id === id) || null;
+}
+
+/* =========================================================================
+   2. ユーザー名＆パスワード認証アカウントシステム（自動クラウド保存）
+   ========================================================================= */
+const SUPABASE_URL = 'https://pmtommmdzjffokzcxpfx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6amDL1xIeYjo-3I3qnAbNg_tt5p2si6';
+
+const SESSION_KEY = 'BUYBLADE_AUTH_SESSION_V1';
+const GUEST_SAVE_KEY = 'BUYBLADE_GUEST_SAVE_V1';
+const MAX_PRESETS = 8;
+
+let currentAuthMode = 'login';
+let authSession = loadSession();
+let gameData = loadInitialGameData();
+
+function createFreshProfile(name = 'ゲスト', id = 'guest') {
+  return {
+    id,
+    name,
+    bCoin: 500,
+    diamond: 0,
+    ruby: 0,
+    rank: 1,
+    rankExp: 0,
+    spinDir: 'right',
+    effectsOn: true,
+    owned: {
+      blade: ['b_proto'],
+      ratchet: ['r_360'],
+      bit: ['t_flat'],
+      launcher: ['l_std_winder']
+    },
+    equipped: {
+      blade: 'b_proto',
+      ratchet: 'r_360',
+      bit: 't_flat',
+      launcher: 'l_std_winder'
+    },
+    presets: Array.from({ length: MAX_PRESETS }, () => null)
   };
 }
 
-function calcBeyStats(eq) {
-  const safeEq = eq || {};
-  const b = getPartById('blade', safeEq.blade);
-  const r = getPartById('ratchet', safeEq.ratchet);
-  const t = getPartById('bit', safeEq.bit);
-  const l = getPartById('launcher', safeEq.launcher);
+function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest') {
+  const base = createFreshProfile(fallbackName, fallbackId);
+  const p = raw || {};
+  const normalizedPresets = Array.from({ length: MAX_PRESETS }, (_, i) => {
+    return (Array.isArray(p.presets) && p.presets[i]) ? p.presets[i] : null;
+  });
   return {
-    name: `${b.name} ${String(r.name).split(' ')[0]}${String(t.name).split(' ')[0]}`,
+    ...base,
+    ...p,
+    id: p.id || fallbackId,
+    name: (p.name && String(p.name).trim()) ? String(p.name).trim().slice(0, 20) : fallbackName,
+    spinDir: p.spinDir === 'left' ? 'left' : 'right',
+    rank: Number.isFinite(p.rank) ? Math.min(MAX_RANK, Math.max(1, p.rank)) : base.rank,
+    effectsOn: typeof p.effectsOn === 'boolean' ? p.effectsOn : true,
+    owned: {
+      ...base.owned,
+      ...(p.owned || {})
+    },
+    equipped: {
+      ...base.equipped,
+      ...(p.equipped || {})
+    },
+    presets: normalizedPresets
+  };
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.id && parsed.name && parsed.passwordHash) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+function saveSession(sess) {
+  authSession = sess;
+  if (sess) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+  } else {
+    localStorage.removeItem(SESSION_KEY);
+  }
+}
+
+function loadInitialGameData() {
+  if (authSession) {
+    try {
+      const cached = localStorage.getItem(`BUYBLADE_USER_${authSession.id}`);
+      if (cached) return normalizeProfile(JSON.parse(cached), authSession.name, authSession.id);
+    } catch (e) {}
+    return createFreshProfile(authSession.name, authSession.id);
+  }
+  try {
+    const rawGuest = localStorage.getItem(GUEST_SAVE_KEY);
+    if (rawGuest) return normalizeProfile(JSON.parse(rawGuest), 'ゲスト', 'guest');
+  } catch (e) {}
+  return createFreshProfile('ゲスト', 'guest');
+}
+
+async function hashPassword(username, password) {
+  const text = `buyblade_salt:${username.toLowerCase()}:${password}`;
+  if (window.crypto && window.crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return 'fb_' + (h >>> 0).toString(16);
+}
+
+async function saveGameData() {
+  updateHeaderUI();
+  if (!authSession) {
+    localStorage.setItem(GUEST_SAVE_KEY, JSON.stringify(gameData));
+    return;
+  }
+  localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(authSession.id)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Prefer': 'return=minimal'
+      },
+      body: JSON.stringify({
+        name: authSession.name,
+        profile: gameData,
+        updated_at: new Date().toISOString()
+      })
+    });
+  } catch (e) {}
+}
+
+async function restoreSessionFromCloud() {
+  if (!authSession) return;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(authSession.id)}&select=id,name,password_hash,profile`,
+      {
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`
+        }
+      }
+    );
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (Array.isArray(rows) && rows.length > 0 && rows[0].password_hash === authSession.passwordHash) {
+      gameData = normalizeProfile(rows[0].profile, rows[0].name, rows[0].id);
+      localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
+      renderHomeScreen();
+      drawSideView();
+    }
+  } catch (e) {}
+}
+
+function getPartById(category, id) {
+  return (PARTS_DB[category] || []).find(p => p.id === id) || (PARTS_DB[category] || [])[0];
+}
+
+function calcBeyStats(eq) {
+  const b = getPartById('blade', eq.blade);
+  const r = getPartById('ratchet', eq.ratchet);
+  const t = getPartById('bit', eq.bit);
+  const l = getPartById('launcher', eq.launcher);
+  return {
+    name: `${b.name} ${r.name.split(' ')[0]}${t.name.split(' ')[0]}`,
     blade: b,
     ratchet: r,
     bit: t,
     launcher: l,
-    atk: (b.atk || 0) + (r.atk || 0) + (t.atk || 0),
-    def: (b.def || 0) + (r.def || 0) + (t.def || 0),
-    sta: (b.sta || 0) + (r.sta || 0) + (t.sta || 0),
-    burstRes: (b.burstRes || 0) + (r.burstRes || 0) + (t.burstRes || 0),
+    atk: b.atk + r.atk + t.atk,
+    def: b.def + r.def + t.def,
+    sta: b.sta + r.sta + t.sta,
+    burstRes: b.burstRes + r.burstRes + t.burstRes,
     speed: t.speed || 1.3,
     gearBoost: t.gearBoost || 1.6
   };
 }
 
-/* =========================================================================
-   アカウント管理（最大2個・最初に登録したアカウントを基準・ログアウト即更新）
-   ========================================================================= */
-const TWO_ACC_STORE_KEY = 'BUYBLADE_TWO_ACCOUNTS_V1';
-const MAX_TWO_ACCOUNTS = 2;
-
-let currentAuthMode = 'login';
-
-function loadTwoAccountsStore() {
-  try {
-    const raw = localStorage.getItem(TWO_ACC_STORE_KEY);
-    if (!raw) return { accounts: [], activeId: null };
-    const parsed = JSON.parse(raw);
-    const accounts = Array.isArray(parsed.accounts) ? parsed.accounts.slice(0, MAX_TWO_ACCOUNTS) : [];
-    const activeId = accounts.some(a => a.id === parsed.activeId) ? parsed.activeId : null;
-    return { accounts, activeId };
-  } catch (e) {
-    return { accounts: [], activeId: null };
-  }
-}
-
-let twoAccStore = loadTwoAccountsStore();
-
-function saveTwoAccountsStore() {
-  try {
-    localStorage.setItem(TWO_ACC_STORE_KEY, JSON.stringify({
-      accounts: twoAccStore.accounts.slice(0, MAX_TWO_ACCOUNTS),
-      activeId: twoAccStore.activeId
-    }));
-  } catch (e) {}
-}
-
-function getFirstRegisteredAccount() {
-  return twoAccStore.accounts[0] || null;
-}
-
-function syncCurrentProfileToStore() {
-  if (!twoAccStore.activeId || typeof gameData === 'undefined') return;
-  const idx = twoAccStore.accounts.findIndex(a => a.id === twoAccStore.activeId);
-  if (idx === -1) return;
-  const normalized = typeof normalizeProfile === 'function'
-    ? normalizeProfile({ ...gameData, id: twoAccStore.accounts[idx].id, name: twoAccStore.accounts[idx].username }, twoAccStore.accounts[idx].username, twoAccStore.accounts[idx].id)
-    : { ...gameData };
-  twoAccStore.accounts[idx] = {
-    ...twoAccStore.accounts[idx],
-    profile: normalized,
-    updatedAt: Date.now()
-  };
-  saveTwoAccountsStore();
-}
-
-function refreshAllAccountViews() {
-  if (typeof updateHeaderUI === 'function') updateHeaderUI();
-  if (typeof renderHomeScreen === 'function') renderHomeScreen();
-  if (typeof drawSideView === 'function') drawSideView();
-  renderAccountScreenUI();
-}
-
-function setAuthStatus(message, type = '') {
-  const el = document.getElementById('auth-status-msg');
-  if (!el) return;
-  el.textContent = message || '';
-  el.className = type ? `auth-status-msg ${type}` : 'auth-status-msg';
-}
-
-function switchAuthMode(nextMode) {
-  currentAuthMode = nextMode === 'register' ? 'register' : 'login';
-  const loginTab = document.getElementById('tab-auth-login');
-  const regTab = document.getElementById('tab-auth-register');
-  const descEl = document.getElementById('auth-mode-desc');
-  const submitBtn = document.getElementById('auth-submit-btn');
-  const pwInput = document.getElementById('auth-password');
-
-  if (loginTab) loginTab.classList.toggle('active', currentAuthMode === 'login');
-  if (regTab) regTab.classList.toggle('active', currentAuthMode === 'register');
-
-  if (currentAuthMode === 'login') {
-    if (descEl) descEl.textContent = '登録済みのユーザー名とパスワードを入力してセーブデータを読み込むで。';
-    if (submitBtn) submitBtn.textContent = 'ログインする';
-    if (pwInput) pwInput.setAttribute('autocomplete', 'current-password');
-  } else {
-    if (descEl) descEl.textContent = `新しいアカウントを登録するで（最大${MAX_TWO_ACCOUNTS}個まで・最初に登録したアカウントが基準になるで）。`;
-    if (submitBtn) submitBtn.textContent = '新規登録してログイン';
-    if (pwInput) pwInput.setAttribute('autocomplete', 'new-password');
-  }
-
-  setAuthStatus('');
-  renderAccountScreenUI();
-}
-
-async function handleAuthSubmit(event) {
-  if (event) event.preventDefault();
-
-  const userEl = document.getElementById('auth-username');
-  const passEl = document.getElementById('auth-password');
-  const username = (userEl ? userEl.value : '').trim();
-  const password = passEl ? passEl.value : '';
-
-  if (!username) {
-    setAuthStatus('ユーザー名を入力してな！', 'error');
-    return;
-  }
-  if (password.length < 4) {
-    setAuthStatus('パスワードは4文字以上で入力してな！', 'error');
-    return;
-  }
-
-  const pwHash = typeof hashPassword === 'function'
-    ? await hashPassword(username, password)
-    : password;
-
-  if (currentAuthMode === 'register') {
-    if (twoAccStore.accounts.length >= MAX_TWO_ACCOUNTS) {
-      setAuthStatus(`アカウントは最大${MAX_TWO_ACCOUNTS}個までしか登録できへんで！`, 'error');
-      return;
-    }
-    const duplicate = twoAccStore.accounts.some(
-      a => a.username.toLowerCase() === username.toLowerCase()
-    );
-    if (duplicate) {
-      setAuthStatus('そのユーザー名はすでに使われとるで！', 'error');
-      return;
-    }
-
-    syncCurrentProfileToStore();
-
-    const newId = 'acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-    const freshProfile = typeof createFreshProfile === 'function'
-      ? createFreshProfile(username, newId)
-      : { id: newId, name: username, bCoin: 500, rank: 1 };
-
-    const newEntry = {
-      id: newId,
-      username,
-      passwordHash: pwHash,
-      profile: freshProfile,
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    };
-
-    // 最初に登録したアカウントが常に先頭（accounts[0]）になるようにするで
-    twoAccStore.accounts.push(newEntry);
-    twoAccStore.activeId = newId;
-    saveTwoAccountsStore();
-
-    gameData = typeof normalizeProfile === 'function'
-      ? normalizeProfile(freshProfile, username, newId)
-      : freshProfile;
-
-    if (typeof saveSession === 'function') {
-      saveSession({ id: newId, name: username, passwordHash: pwHash });
-    }
-    if (typeof saveGameData === 'function') {
-      await saveGameData();
-    }
-
-    if (passEl) passEl.value = '';
-    refreshAllAccountViews();
-    setAuthStatus(`「${username}」を登録してログインしたで！`, 'success');
-    return;
-  }
-
-  const found = twoAccStore.accounts.find(
-    a => a.username.toLowerCase() === username.toLowerCase()
-  );
-  if (!found || found.passwordHash !== pwHash) {
-    setAuthStatus('ユーザー名かパスワードがちゃうみたいやで！', 'error');
-    return;
-  }
-
-  syncCurrentProfileToStore();
-  twoAccStore.activeId = found.id;
-  saveTwoAccountsStore();
-
-  gameData = typeof normalizeProfile === 'function'
-    ? normalizeProfile(found.profile, found.username, found.id)
-    : found.profile;
-
-  if (typeof saveSession === 'function') {
-    saveSession({ id: found.id, name: found.username, passwordHash: found.passwordHash });
-  }
-  if (typeof saveGameData === 'function') {
-    await saveGameData();
-  }
-
-  if (passEl) passEl.value = '';
-  refreshAllAccountViews();
-  setAuthStatus(`「${found.username}」でログインしたで！`, 'success');
-}
-
-async function loginAccountSlotById(accountId) {
-  const target = twoAccStore.accounts.find(a => a.id === accountId);
-  if (!target) return;
-
-  syncCurrentProfileToStore();
-  twoAccStore.activeId = target.id;
-  saveTwoAccountsStore();
-
-  gameData = typeof normalizeProfile === 'function'
-    ? normalizeProfile(target.profile, target.username, target.id)
-    : target.profile;
-
-  if (typeof saveSession === 'function') {
-    saveSession({ id: target.id, name: target.username, passwordHash: target.passwordHash });
-  }
-  if (typeof saveGameData === 'function') {
-    await saveGameData();
-  }
-
-  refreshAllAccountViews();
-  setAuthStatus(`「${target.username}」に切り替えたで！`, 'success');
-}
-
-function logoutAccount() {
-  syncCurrentProfileToStore();
-  twoAccStore.activeId = null;
-  saveTwoAccountsStore();
-
-  if (typeof saveSession === 'function') {
-    saveSession(null);
-  }
-
-  // ログアウト時はゲスト状態に戻して画面をすぐ更新するで
-  if (typeof createFreshProfile === 'function') {
-    let guestData = createFreshProfile('ゲスト', 'guest');
-    try {
-      const rawGuest = typeof GUEST_SAVE_KEY !== 'undefined' ? localStorage.getItem(GUEST_SAVE_KEY) : null;
-      if (rawGuest && typeof normalizeProfile === 'function') {
-        guestData = normalizeProfile(JSON.parse(rawGuest), 'ゲスト', 'guest');
-      }
-    } catch (e) {}
-    gameData = guestData;
-  }
-
-  refreshAllAccountViews();
-  setAuthStatus('ログアウトしてゲスト状態に切り替えたで！', 'success');
-}
-
-function deleteAccountSlotById(accountId) {
-  const target = twoAccStore.accounts.find(a => a.id === accountId);
-  if (!target) return;
-
-  twoAccStore.accounts = twoAccStore.accounts.filter(a => a.id !== accountId);
-
-  if (twoAccStore.activeId === accountId) {
-    twoAccStore.activeId = null;
-    if (typeof saveSession === 'function') saveSession(null);
-    if (typeof createFreshProfile === 'function') {
-      gameData = createFreshProfile('ゲスト', 'guest');
-    }
-  }
-
-  saveTwoAccountsStore();
-  refreshAllAccountViews();
-  setAuthStatus(`「${target.username}」を削除したで。`, 'success');
-}
-
-function renderAccountScreenUI() {
-  const countEl = document.getElementById('account-slot-count');
-  const loggedInView = document.getElementById('auth-logged-in-view');
-  const formView = document.getElementById('auth-form-view');
-  const nameEl = document.getElementById('acc-current-name');
-  const firstBadgeEl = document.getElementById('acc-first-badge');
-  const statsEl = document.getElementById('acc-current-stats');
-  const listEl = document.getElementById('account-two-slot-list');
-  const regTab = document.getElementById('tab-auth-register');
-
-  if (countEl) {
-    countEl.textContent = `登録アカウント: ${twoAccStore.accounts.length} / ${MAX_TWO_ACCOUNTS}`;
-  }
-  if (regTab) {
-    regTab.disabled = twoAccStore.accounts.length >= MAX_TWO_ACCOUNTS && currentAuthMode === 'register';
-  }
-
-  const activeAcc = twoAccStore.accounts.find(a => a.id === twoAccStore.activeId) || null;
-  const firstAcc = getFirstRegisteredAccount();
-
-  if (activeAcc) {
-    if (loggedInView) loggedInView.style.display = 'flex';
-    if (formView) formView.style.display = 'none';
-    if (nameEl) nameEl.textContent = activeAcc.username;
-    if (firstBadgeEl) {
-      firstBadgeEl.style.display = (firstAcc && firstAcc.id === activeAcc.id) ? 'inline-block' : 'none';
-    }
-    if (statsEl) {
-      const coinVal = typeof gameData.bCoin === 'number' ? gameData.bCoin : 0;
-      const rankVal = typeof gameData.rank === 'number' ? gameData.rank : 1;
-      statsEl.innerHTML = `RANK: <b>${rankVal}</b> ／ Bコイン: <b>${coinVal} BC</b>`;
-    }
-  } else {
-    if (loggedInView) loggedInView.style.display = 'none';
-    if (formView) formView.style.display = 'flex';
-  }
-
-  if (listEl) {
-    listEl.innerHTML = '';
-    if (twoAccStore.accounts.length === 0) {
-      listEl.innerHTML = `<div style="font-size:0.84rem; color:#94a3b8;">まだ登録されたアカウントはないで。</div>`;
-      return;
-    }
-
-    twoAccStore.accounts.forEach((acc, idx) => {
-      const isFirst = idx === 0;
-      const isCurrent = acc.id === twoAccStore.activeId;
-
-      const row = document.createElement('div');
-      row.style.cssText = [
-        'display:flex',
-        'justify-content:space-between',
-        'align-items:center',
-        'gap:10px',
-        'flex-wrap:wrap',
-        'padding:10px 12px',
-        'border-radius:12px',
-        `background:${isCurrent ? 'rgba(56,189,248,0.14)' : 'rgba(15,23,42,0.85)'}`,
-        `border:1px solid ${isCurrent ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`
-      ].join(';');
-
-      const left = document.createElement('div');
-      left.innerHTML = [
-        `<div style="font-weight:800; font-size:0.95rem; color:#f8fafc;">`,
-        `${idx + 1}. ${acc.username} `,
-        isFirst ? `<span style="color:#fbbf24; font-size:0.76rem;">[初回登録]</span> ` : '',
-        isCurrent ? `<span style="color:#38bdf8; font-size:0.76rem;">[ログイン中]</span>` : '',
-        `</div>`
-      ].join('');
-
-      const right = document.createElement('div');
-      right.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap;';
-
-      if (!isCurrent) {
-        const loginBtn = document.createElement('button');
-        loginBtn.type = 'button';
-        loginBtn.className = 'btn btn-custom';
-        loginBtn.style.padding = '5px 10px';
-        loginBtn.style.fontSize = '0.78rem';
-        loginBtn.textContent = 'ログイン';
-        loginBtn.onclick = () => loginAccountSlotById(acc.id);
-        right.appendChild(loginBtn);
-      }
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-back';
-      delBtn.style.padding = '5px 9px';
-      delBtn.style.fontSize = '0.78rem';
-      delBtn.textContent = '削除';
-      delBtn.onclick = () => deleteAccountSlotById(acc.id);
-      right.appendChild(delBtn);
-
-      row.appendChild(left);
-      row.appendChild(right);
-      listEl.appendChild(row);
-    });
-  }
-}
-
-function initTwoAccountSystem() {
-  twoAccStore = loadTwoAccountsStore();
-  const firstAcc = getFirstRegisteredAccount();
-
-  // 登録済みアカウントがあれば、最初に登録したアカウント（accounts[0]）を基準にするで
-  if (firstAcc && !twoAccStore.activeId) {
-    twoAccStore.activeId = firstAcc.id;
-    saveTwoAccountsStore();
-  }
-
-  const activeAcc = twoAccStore.accounts.find(a => a.id === twoAccStore.activeId);
-  if (activeAcc && typeof normalizeProfile === 'function') {
-    gameData = normalizeProfile(activeAcc.profile, activeAcc.username, activeAcc.id);
-    if (typeof saveSession === 'function') {
-      saveSession({ id: activeAcc.id, name: activeAcc.username, passwordHash: activeAcc.passwordHash });
-    }
-  }
-
-  refreshAllAccountViews();
-}
 /* =========================================================================
    3. UI更新・認証フォーム操作・画面遷移・横から見た図描画
    ========================================================================= */
@@ -1848,6 +1627,9 @@ const TYPE_LABELS = {
   balance: '⚖️ バランス'
 };
 
+
+
+const MAX_RANK = 50;
 
 const RANK_TITLES = [
   { minRank: 1, title: "ビギナー" },
@@ -2111,24 +1893,12 @@ async function handleAuthSubmit(ev) {
 }
 
 function logoutAccount() {
-  if (typeof syncActiveAccountProgress === 'function') {
-    syncActiveAccountProgress();
-  }
-  if (typeof saveSession === 'function') {
-    saveSession(null);
-  }
-  if (typeof accountManager !== 'undefined') {
-    accountManager.activeId = null;
-  }
-  if (typeof updateHeaderUI === 'function') {
-    updateHeaderUI();
-  }
-  if (typeof renderAccountScreenUI === 'function') {
-    renderAccountScreenUI();
-  }
-  if (typeof setAuthStatus === 'function') {
-    setAuthStatus('ログアウトしたで。', 'success');
-  }
+  saveSession(null);
+  gameData = loadInitialGameData();
+  renderAccountScreen();
+  renderHomeScreen();
+  drawSideView();
+  showBattleBanner('🚪 ログアウトしたで');
 }
 
 function updateSpinButtonsUI() {
@@ -2310,8 +2080,6 @@ function openScreen(name) {
     renderIndexGrid();
   } else if (name === 'account') {
     renderAccountScreen();
-  } else if (name === 'room') {
-    renderRoomScreen();
   }
 }
 
@@ -3352,29 +3120,6 @@ window.addEventListener('keydown', (e) => {
 /* =========================================================================
    9. バトルロジック
    ========================================================================= */
-
-function startNextRound() {
-  clearBurstFragments();
-  clearSparks();
-  if (playerBeyObj) scene.remove(playerBeyObj.mesh);
-  if (cpuBeyObj) scene.remove(cpuBeyObj.mesh);
-
-  battleState.mode = 'countdown';
-  document.getElementById('hud-round-text').textContent = `ROUND ${battleState.round}`;
-  document.getElementById('hud-p-beyname').textContent = battleState.playerStats.name;
-
-  const cpuLabel = battleState.battleMode === 'lv100'
-    ? 'CP LV.100 (赤)'
-    : `CP Lv.${gameData.rank} (赤)`;
-  document.getElementById('hud-c-name').textContent = cpuLabel;
-  document.getElementById('hud-c-beyname').textContent = battleState.cpuStats.name;
-
-  openShootMinigame((playerShootPower) => {
-    spawnFighters(playerShootPower);
-    battleState.mode = 'fighting';
-    showBattleBanner('BATTLE START!');
-  });
-}
 function generateCpuBuild(rank) {
   const blades = (PARTS_DB && PARTS_DB.blade) || [];
   const ratchets = (PARTS_DB && PARTS_DB.ratchet) || [];
@@ -3460,10 +3205,10 @@ function startMatchFlow(mode = 'adaptive') {
 
   openScreen('battle');
   updateBattleScoreHUD();
-  Round();
+  startNextRound();
 }
 
-function Round() {
+function startNextRound() {
   clearBurstFragments();
   clearSparks();
   if (playerBeyObj) scene.remove(playerBeyObj.mesh);
@@ -4096,7 +3841,6 @@ renderHomeScreen();
 drawSideView();
 restoreSessionFromCloud();
 requestAnimationFrame(animateLoop);
-
 </script>
 </body>
 </html>
