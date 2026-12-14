@@ -3739,6 +3739,12 @@ function showMatchResult(isWin) {
     titleEl.textContent = '🏆 VICTORY!!';
     titleEl.style.color = 'var(--accent-gold)';
     rewardEl.textContent = `+${coinReward} Bコイン${rankUpMsg}`;
+  } else {
+    const consolation = 80;
+    gameData.bCoin += consolation;
+    titleEl.textContent = '💥 DEFEAT...';
+    titleEl.style.color = 'var(--accent-red)';
+    rewardEl.textContent = `参加賞: +${consolation} Bコイン`;
   }
 
   saveGameData();
