@@ -1496,8 +1496,8 @@ function createFreshProfile(name = 'ゲスト', id = 'guest') {
 }
 
 function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest') {
-  const maxPresets = typeof MAX_PRESETS !== 'undefined' ? MAX_PRESETS : 8;
-  const maxRank = typeof MAX_RANK !== 'undefined' ? MAX_RANK : 50;
+  const maxPresets = (typeof MAX_PRESETS === 'number') ? MAX_PRESETS : 8;
+  const maxRank = (typeof MAX_RANK === 'number') ? MAX_RANK : 99;
   const base = createFreshProfile(fallbackName, fallbackId);
   const p = raw || {};
   const normalizedPresets = Array.from({ length: maxPresets }, (_, i) => {
@@ -1522,7 +1522,6 @@ function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest')
     presets: normalizedPresets
   };
 }
-
 function loadMultiAccountsStore() {
   try {
     const raw = localStorage.getItem(MULTI_ACCOUNTS_KEY);
