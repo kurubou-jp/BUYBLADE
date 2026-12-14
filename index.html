@@ -1128,29 +1128,43 @@
       </div>
     </div>
 
-    <!-- ルーム対戦画面 -->
-  
-
     <!-- 6. アカウント画面 -->
     <div id="screen-account" class="screen">
       <div class="panel-screen">
         <div class="panel-header">
-          <div class="panel-title">🔐 アカウントログイン / 新規登録</div>
+          <div>
+            <div class="panel-title">🔐 アカウントログイン / 新規登録</div>
+            <div id="multi-acc-count-label" style="font-size:0.82rem; color:#94a3b8; margin-top:3px;">
+              登録アカウント: 0 / 5
+            </div>
+          </div>
           <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
         </div>
 
-        <div class="auth-card">
+        <div class="auth-card" style="display:flex; flex-direction:column; gap:18px;">
           <div id="auth-logged-in-view" style="display:none; flex-direction:column; gap:14px;">
             <div style="font-size:0.9rem; color:#94a3b8;">現在ログイン中のアカウント</div>
-            <div style="font-size:1.45rem; font-weight:900; color:#38bdf8;" id="acc-current-name">-</div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div style="font-size:1.45rem; font-weight:900; color:#38bdf8;" id="acc-current-name">-</div>
+              <span id="acc-current-main-badge" style="display:none; font-size:0.8rem; font-weight:800; color:#fbbf24; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.4); padding:2px 8px; border-radius:999px;">
+                ⭐ メインアカウント
+              </span>
+            </div>
             <div id="acc-current-stats" style="font-size:0.86rem; color:#cbd5e1; line-height:1.7; background:rgba(2,6,23,0.55); padding:12px 14px; border-radius:12px;"></div>
-            <button class="btn btn-back" style="width:100%;" onclick="logoutAccount()">🚪 ログアウトする</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="btn-set-current-main" class="btn btn-account" style="flex:1;" onclick="setActiveAccountAsMain()">
+                ⭐ このアカウントをメインにする
+              </button>
+              <button type="button" class="btn btn-back" style="flex:1;" onclick="logoutAccount()">
+                🚪 ログアウトする
+              </button>
+            </div>
           </div>
 
           <div id="auth-form-view" style="display:flex; flex-direction:column; gap:14px;">
             <div class="auth-mode-tabs">
               <button type="button" id="tab-auth-login" class="tab-btn active" onclick="switchAuthMode('login')">ログイン</button>
-              <button type="button" id="tab-auth-register" class="tab-btn" onclick="switchAuthMode('register')">新規登録</button>
+              <button type="button" id="tab-auth-register" class="tab-btn" onclick="switchAuthMode('register')">新規登録（最大5つ）</button>
             </div>
 
             <div id="auth-mode-desc" style="font-size:0.84rem; color:#94a3b8; line-height:1.5;">
@@ -1172,6 +1186,14 @@
 
               <button type="submit" id="auth-submit-btn" class="btn btn-account" style="width:100%; margin-top:4px;">ログインする</button>
             </form>
+          </div>
+
+          <!-- 登録済みアカウント一覧（最大5件・メイン選択＆クイックログイン） -->
+          <div style="border-top:1px solid rgba(255,255,255,0.12); padding-top:14px; display:flex; flex-direction:column; gap:10px;">
+            <div style="font-weight:800; font-size:0.92rem; color:#e2e8f0;">
+              📋 登録済みアカウント一覧（最大5件 / ⭐＝メイン）
+            </div>
+            <div id="multi-account-slot-list" style="display:flex; flex-direction:column; gap:8px;"></div>
           </div>
         </div>
       </div>
@@ -1430,16 +1452,19 @@ function getPartById(category, id) {
 }
 
 /* =========================================================================
-   2. ユーザー名＆パスワード認証アカウントシステム（自動クラウド保存）
+   2. マルチアカウント管理システム（最大5つ・メイン選択式・クラウド＋ローカル保存）
    ========================================================================= */
 const SUPABASE_URL = 'https://pmtommmdzjffokzcxpfx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_6amDL1xIeYjo-3I3qnAbNg_tt5p2si6';
 
 const SESSION_KEY = 'BUYBLADE_AUTH_SESSION_V1';
 const GUEST_SAVE_KEY = 'BUYBLADE_GUEST_SAVE_V1';
+const MULTI_ACCOUNTS_KEY = 'BUYBLADE_MULTI_ACCOUNTS_V1';
 const MAX_PRESETS = 8;
+const MAX_MULTI_ACCOUNTS = 5;
 
 let currentAuthMode = 'login';
+let multiAccountsStore = loadMultiAccountsStore();
 let authSession = loadSession();
 let gameData = loadInitialGameData();
 
@@ -1496,13 +1521,96 @@ function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest')
   };
 }
 
+function loadMultiAccountsStore() {
+  try {
+    const raw = localStorage.getItem(MULTI_ACCOUNTS_KEY);
+    if (!raw) return { accounts: [], mainId: null };
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed.accounts) ? parsed.accounts.slice(0, MAX_MULTI_ACCOUNTS) : [];
+    const mainId = list.some(a => a.id === parsed.mainId)
+      ? parsed.mainId
+      : (list[0] ? list[0].id : null);
+    return { accounts: list, mainId };
+  } catch (e) {
+    return { accounts: [], mainId: null };
+  }
+}
+
+function saveMultiAccountsStore() {
+  try {
+    localStorage.setItem(MULTI_ACCOUNTS_KEY, JSON.stringify({
+      accounts: multiAccountsStore.accounts.slice(0, MAX_MULTI_ACCOUNTS),
+      mainId: multiAccountsStore.mainId
+    }));
+  } catch (e) {}
+}
+
+function upsertAccountInStore(sess, profileData) {
+  if (!sess || !sess.id) return;
+  const normalized = normalizeProfile({ ...profileData, id: sess.id, name: sess.name }, sess.name, sess.id);
+  const idx = multiAccountsStore.accounts.findIndex(a => a.id === sess.id);
+  const entry = {
+    id: sess.id,
+    name: sess.name,
+    passwordHash: sess.passwordHash || '',
+    profile: normalized,
+    updatedAt: Date.now()
+  };
+
+  if (idx >= 0) {
+    multiAccountsStore.accounts[idx] = {
+      ...multiAccountsStore.accounts[idx],
+      ...entry,
+      passwordHash: sess.passwordHash || multiAccountsStore.accounts[idx].passwordHash || ''
+    };
+  } else {
+    if (multiAccountsStore.accounts.length >= MAX_MULTI_ACCOUNTS) {
+      return false;
+    }
+    multiAccountsStore.accounts.push(entry);
+  }
+
+  if (!multiAccountsStore.mainId) {
+    multiAccountsStore.mainId = sess.id;
+  }
+  saveMultiAccountsStore();
+  return true;
+}
+
+function setMainAccountById(accountId) {
+  const target = multiAccountsStore.accounts.find(a => a.id === accountId);
+  if (!target) return false;
+  multiAccountsStore.mainId = target.id;
+  saveMultiAccountsStore();
+  return true;
+}
+
+function getMainAccountEntry() {
+  if (!multiAccountsStore.accounts.length) return null;
+  return multiAccountsStore.accounts.find(a => a.id === multiAccountsStore.mainId)
+    || multiAccountsStore.accounts[0];
+}
+
 function loadSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.id && parsed.name && parsed.passwordHash) return parsed;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.id && parsed.name && parsed.passwordHash) return parsed;
+    }
   } catch (e) {}
+
+  // セッションが無いときは、メインアカウントがあれば自動でメインセッションにするで
+  const mainEntry = getMainAccountEntry();
+  if (mainEntry && mainEntry.id && mainEntry.name) {
+    const mainSess = {
+      id: mainEntry.id,
+      name: mainEntry.name,
+      passwordHash: mainEntry.passwordHash || 'local_slot'
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(mainSess));
+    return mainSess;
+  }
   return null;
 }
 
@@ -1519,10 +1627,23 @@ function loadInitialGameData() {
   if (authSession) {
     try {
       const cached = localStorage.getItem(`BUYBLADE_USER_${authSession.id}`);
-      if (cached) return normalizeProfile(JSON.parse(cached), authSession.name, authSession.id);
+      if (cached) {
+        const prof = normalizeProfile(JSON.parse(cached), authSession.name, authSession.id);
+        upsertAccountInStore(authSession, prof);
+        return prof;
+      }
     } catch (e) {}
-    return createFreshProfile(authSession.name, authSession.id);
+
+    const fromStore = multiAccountsStore.accounts.find(a => a.id === authSession.id);
+    if (fromStore && fromStore.profile) {
+      return normalizeProfile(fromStore.profile, authSession.name, authSession.id);
+    }
+
+    const fresh = createFreshProfile(authSession.name, authSession.id);
+    upsertAccountInStore(authSession, fresh);
+    return fresh;
   }
+
   try {
     const rawGuest = localStorage.getItem(GUEST_SAVE_KEY);
     if (rawGuest) return normalizeProfile(JSON.parse(rawGuest), 'ゲスト', 'guest');
@@ -1550,7 +1671,11 @@ async function saveGameData() {
     localStorage.setItem(GUEST_SAVE_KEY, JSON.stringify(gameData));
     return;
   }
+  gameData.id = authSession.id;
+  gameData.name = authSession.name;
   localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
+  upsertAccountInStore(authSession, gameData);
+
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(authSession.id)}`, {
       method: 'PATCH',
@@ -1586,6 +1711,7 @@ async function restoreSessionFromCloud() {
     if (Array.isArray(rows) && rows.length > 0 && rows[0].password_hash === authSession.passwordHash) {
       gameData = normalizeProfile(rows[0].profile, rows[0].name, rows[0].id);
       localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
+      upsertAccountInStore(authSession, gameData);
       renderHomeScreen();
       drawSideView();
     }
@@ -1615,7 +1741,6 @@ function calcBeyStats(eq) {
     gearBoost: t.gearBoost || 1.6
   };
 }
-
 /* =========================================================================
    3. UI更新・認証フォーム操作・画面遷移・横から見た図描画
    ========================================================================= */
