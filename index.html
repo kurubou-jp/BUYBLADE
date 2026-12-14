@@ -1496,9 +1496,11 @@ function createFreshProfile(name = 'ゲスト', id = 'guest') {
 }
 
 function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest') {
+  const maxPresets = typeof MAX_PRESETS !== 'undefined' ? MAX_PRESETS : 8;
+  const maxRank = typeof MAX_RANK !== 'undefined' ? MAX_RANK : 50;
   const base = createFreshProfile(fallbackName, fallbackId);
   const p = raw || {};
-  const normalizedPresets = Array.from({ length: MAX_PRESETS }, (_, i) => {
+  const normalizedPresets = Array.from({ length: maxPresets }, (_, i) => {
     return (Array.isArray(p.presets) && p.presets[i]) ? p.presets[i] : null;
   });
   return {
@@ -1507,7 +1509,7 @@ function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest')
     id: p.id || fallbackId,
     name: (p.name && String(p.name).trim()) ? String(p.name).trim().slice(0, 20) : fallbackName,
     spinDir: p.spinDir === 'left' ? 'left' : 'right',
-    rank: Number.isFinite(p.rank) ? Math.min(MAX_RANK, Math.max(1, p.rank)) : base.rank,
+    rank: Number.isFinite(p.rank) ? Math.min(maxRank, Math.max(1, p.rank)) : base.rank,
     effectsOn: typeof p.effectsOn === 'boolean' ? p.effectsOn : true,
     owned: {
       ...base.owned,
