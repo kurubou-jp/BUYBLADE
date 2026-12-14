@@ -1132,24 +1132,14 @@
     <div id="screen-account" class="screen">
       <div class="panel-screen">
         <div class="panel-header">
-          <div>
-            <div class="panel-title">🔐 アカウントログイン / 新規登録</div>
-            <div id="account-slot-count" style="font-size:0.82rem; color:#94a3b8; margin-top:3px;">
-              登録アカウント: 0 / 2
-            </div>
-          </div>
+          <div class="panel-title">🔐 アカウント設定</div>
           <button class="btn btn-back" onclick="openScreen('home')">← ホームに戻る</button>
         </div>
 
-        <div class="auth-card" style="display:flex; flex-direction:column; gap:18px;">
+        <div class="auth-card" style="display:flex; flex-direction:column; gap:16px;">
           <div id="auth-logged-in-view" style="display:none; flex-direction:column; gap:14px;">
-            <div style="font-size:0.9rem; color:#94a3b8;">現在ログイン中のアカウント</div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div style="font-size:1.45rem; font-weight:900; color:#38bdf8;" id="acc-current-name">-</div>
-              <span id="acc-first-badge" style="display:none; font-size:0.78rem; font-weight:800; color:#fbbf24; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.4); padding:2px 8px; border-radius:999px;">
-                初回登録アカウント
-              </span>
-            </div>
+            <div style="font-size:0.9rem; color:#94a3b8;">現在のアカウント</div>
+            <div style="font-size:1.45rem; font-weight:900; color:#38bdf8;" id="acc-current-name">-</div>
             <div id="acc-current-stats" style="font-size:0.86rem; color:#cbd5e1; line-height:1.7; background:rgba(2,6,23,0.55); padding:12px 14px; border-radius:12px;"></div>
             <button type="button" class="btn btn-back" style="width:100%;" onclick="logoutAccount()">
               🚪 ログアウトする
@@ -1159,7 +1149,7 @@
           <div id="auth-form-view" style="display:flex; flex-direction:column; gap:14px;">
             <div class="auth-mode-tabs">
               <button type="button" id="tab-auth-login" class="tab-btn active" onclick="switchAuthMode('login')">ログイン</button>
-              <button type="button" id="tab-auth-register" class="tab-btn" onclick="switchAuthMode('register')">新規登録（最大2個）</button>
+              <button type="button" id="tab-auth-register" class="tab-btn" onclick="switchAuthMode('register')">新規登録（1つ）</button>
             </div>
 
             <div id="auth-mode-desc" style="font-size:0.84rem; color:#94a3b8; line-height:1.5;">
@@ -1181,13 +1171,6 @@
 
               <button type="submit" id="auth-submit-btn" class="btn btn-account" style="width:100%; margin-top:4px;">ログインする</button>
             </form>
-          </div>
-
-          <div style="border-top:1px solid rgba(255,255,255,0.12); padding-top:14px; display:flex; flex-direction:column; gap:10px;">
-            <div style="font-weight:800; font-size:0.92rem; color:#e2e8f0;">
-              📋 登録済みアカウント（最大2個・1番目が初回登録）
-            </div>
-            <div id="account-two-slot-list" style="display:flex; flex-direction:column; gap:8px;"></div>
           </div>
         </div>
       </div>
@@ -1314,35 +1297,6 @@
 <script>
   
 const MAX_RANK = 50;
-
-if (typeof gameData === 'undefined') {
-  var gameData = (typeof createFreshProfile === 'function')
-    ? createFreshProfile('ゲスト', 'guest')
-    : {
-        id: 'guest',
-        name: 'ゲスト',
-        bCoin: 500,
-        diamond: 0,
-        ruby: 0,
-        rank: 1,
-        rankExp: 0,
-        spinDir: 'right',
-        effectsOn: true,
-        owned: {
-          blade: ['b_proto'],
-          ratchet: ['r_360'],
-          bit: ['t_flat'],
-          launcher: ['l_std_winder']
-        },
-        equipped: {
-          blade: 'b_proto',
-          ratchet: 'r_360',
-          bit: 't_flat',
-          launcher: 'l_std_winder'
-        },
-        presets: Array.from({ length: 8 }, () => null)
-      };
-}
 
 /* =========================================================================
    0. Web Audio API 効果音＆BGMシステム
