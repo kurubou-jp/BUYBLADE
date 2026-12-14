@@ -1438,14 +1438,40 @@ function ensurePartsDbLoaded() {
 }
 /*DBkannrenn*/
 function getPartById(category, id) {
-  if (!ensurePartsDbLoaded()) return null;
-  const list = DB[category];
-  if (!Array.isArray(list) || list.length === 0) {
-    partsDbErrorMessage = `通信エラー: ${category} のパーツデータが取得できへんかったで。`;
-    alert(partsDbErrorMessage);
-    return null;
-  }
-  return list.find(item => item.id === id) || null;
+  const list = (typeof PARTS_DB !== 'undefined' && PARTS_DB && Array.isArray(PARTS_DB[category]))
+    ? PARTS_DB[category]
+    : [];
+  return list.find(p => p && p.id === id) || list[0] || {
+    id: id || 'default',
+    name: 'プロト',
+    atk: 10,
+    def: 10,
+    sta: 10,
+    burstRes: 10,
+    speed: 1.3,
+    gearBoost: 1.6
+  };
+}
+
+function calcBeyStats(eq) {
+  const safeEq = eq || {};
+  const b = getPartById('blade', safeEq.blade);
+  const r = getPartById('ratchet', safeEq.ratchet);
+  const t = getPartById('bit', safeEq.bit);
+  const l = getPartById('launcher', safeEq.launcher);
+  return {
+    name: `${b.name} ${String(r.name).split(' ')[0]}${String(t.name).split(' ')[0]}`,
+    blade: b,
+    ratchet: r,
+    bit: t,
+    launcher: l,
+    atk: (b.atk || 0) + (r.atk || 0) + (t.atk || 0),
+    def: (b.def || 0) + (r.def || 0) + (t.def || 0),
+    sta: (b.sta || 0) + (r.sta || 0) + (t.sta || 0),
+    burstRes: (b.burstRes || 0) + (r.burstRes || 0) + (t.burstRes || 0),
+    speed: t.speed || 1.3,
+    gearBoost: t.gearBoost || 1.6
+  };
 }
 
 /* =========================================================================
