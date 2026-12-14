@@ -198,7 +198,7 @@
     .game-sub {
       color: var(--text-muted);
       font-size: 0.84rem;
-      margin-top: 6px;
+      margin-top: 8px;
     }
 
     .equipped-summary {
@@ -677,6 +677,65 @@
       color: #6ee7b7;
     }
 
+    /* 対戦モード選択モーダル用 */
+    .mode-select-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 16px 0 18px;
+      text-align: left;
+    }
+
+    .mode-option-btn {
+      width: 100%;
+      border-radius: 16px;
+      padding: 15px 18px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(30, 41, 59, 0.85);
+      color: #f8fafc;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mode-option-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .mode-option-btn.adaptive {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.32), rgba(14, 116, 144, 0.35));
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .mode-option-btn.adaptive:hover {
+      box-shadow: 0 6px 20px rgba(0, 229, 255, 0.28);
+    }
+
+    .mode-option-btn.lv100 {
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.38), rgba(126, 34, 206, 0.42));
+      border-color: rgba(251, 113, 133, 0.72);
+    }
+
+    .mode-option-btn.lv100:hover {
+      box-shadow: 0 6px 22px rgba(255, 23, 68, 0.38);
+    }
+
+    .mode-option-title {
+      font-size: 1.08rem;
+      font-weight: 900;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mode-option-desc {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
     /* バトルHUD */
     .battle-hud {
       width: 100%;
@@ -1016,7 +1075,7 @@
         </div>
 
         <div class="home-menu-buttons">
-          <button class="btn btn-battle" onclick="startMatchFlow()">⚔️ バトルに出る</button>
+          <button class="btn btn-battle" onclick="openBattleModeMenu()">⚔️ バトルに出る</button>
           <button class="btn btn-custom" onclick="openScreen('custom')">🛠️ カスタマイズ</button>
           <button class="btn btn-hangar" onclick="openScreen('hangar')">📦 ベイ倉庫</button>
           <button class="btn btn-shop" onclick="openScreen('shop')">🛒 ショップ</button>
@@ -1234,10 +1293,43 @@
     </div>
   </div>
 
+  <!-- 対戦モード選択モーダル -->
+  <div id="battle-mode-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="font-size:0.84rem; color:var(--accent-gold); font-weight:800; letter-spacing:1px;">BATTLE MODE SELECT</div>
+      <div class="modal-title" style="margin-top:4px;">⚔️ 対戦モード選択</div>
+      <div style="font-size:0.85rem; color:var(--text-muted);">どのルールでバトルするか選んでな！</div>
+
+      <div class="mode-select-list">
+        <button type="button" class="mode-option-btn adaptive" onclick="selectBattleModeAndStart('adaptive')">
+          <div class="mode-option-title">
+            <span>1. CP対戦（適応ランク）</span>
+            <span id="mode-adaptive-badge" class="own-badge yes">RANK 1 相当</span>
+          </div>
+          <div class="mode-option-desc">
+            自分の現在ランクに合わせてCPの強さ・パーツ構成・シュート威力が自動調整される標準バトル。
+          </div>
+        </button>
+
+        <button type="button" class="mode-option-btn lv100" onclick="selectBattleModeAndStart('lv100')">
+          <div class="mode-option-title">
+            <span>2. CP対戦（LV.100）</span>
+            <span class="rarity rarity-SSR">EXTREME</span>
+          </div>
+          <div class="mode-option-desc">
+            最高レアリティ構成＋全ステータス超強化＆フルパワーシュートの最強CPと戦う限界バトル！
+          </div>
+        </button>
+      </div>
+
+      <button class="btn btn-back" style="width:100%;" onclick="closeBattleModeMenu()">キャンセル</button>
+    </div>
+  </div>
+
   <!-- バトルバナー -->
   <div id="battle-banner" class="battle-banner">BATTLE START!</div>
 
-  <!-- シュートタイミングオーバーレイ -->
+  <!-- シュートタイミング演出 -->
   <div id="shoot-overlay" onclick="lockShootPower()">
     <div id="shoot-countdown" class="shoot-countdown">レディ…セット！</div>
     <div class="launcher-stage">
@@ -1272,7 +1364,8 @@
       <button class="btn btn-battle" style="width:100%; padding:14px; font-size:1.1rem;" onclick="finishMatchAndReturn()">ホームへ戻る</button>
     </div>
   </div>
-<script>
+
+  <script>
     // =========================================================================
     // 1. パーツデータベース読み込み（通信エラー対応） & ランク設定
     // =========================================================================
@@ -2164,11 +2257,12 @@
     }
 
     // =========================================================================
-    // 10. バトル進行・シュート・物理シミュレーション
+    // 10. バトル進行・対戦モード選択・シュート・物理シミュレーション
     // =========================================================================
     const battleState = {
       active: false,
       roundActive: false,
+      mode: "adaptive", // "adaptive" | "lv100"
       round: 1,
       pScore: 0,
       cScore: 0,
@@ -2179,6 +2273,25 @@
     let shootAnimId = null;
     let shootPhase = 0;
     let shootLocked = false;
+
+    function openBattleModeMenu() {
+      if (!ensurePartsDbLoaded()) return;
+      const badge = document.getElementById("mode-adaptive-badge");
+      if (badge) {
+        badge.textContent = `RANK ${saveData.rank} (${getRankTitle(saveData.rank)})`;
+      }
+      document.getElementById("battle-mode-modal").classList.add("show");
+    }
+
+    function closeBattleModeMenu() {
+      document.getElementById("battle-mode-modal").classList.remove("show");
+    }
+
+    function selectBattleModeAndStart(mode) {
+      closeBattleModeMenu();
+      battleState.mode = mode === "lv100" ? "lv100" : "adaptive";
+      startMatchFlow();
+    }
 
     function startMatchFlow() {
       if (!ensurePartsDbLoaded()) return;
@@ -2199,9 +2312,11 @@
       clearRoundEntities();
 
       const eq = getEquippedParts();
+      const modeLabel = battleState.mode === "lv100" ? "CP対戦 [LV.100]" : `CP対戦 [RANK ${saveData.rank}]`;
       document.getElementById("hud-p-label").textContent = currentUser || "YOU";
       document.getElementById("hud-p-beyname").textContent = getBeyFullName(eq);
-      document.getElementById("hud-round-text").textContent = `ROUND ${battleState.round}`;
+      document.getElementById("hud-c-name").textContent = battleState.mode === "lv100" ? "CP LV.100 (極)" : `CP (RANK ${saveData.rank})`;
+      document.getElementById("hud-round-text").textContent = `ROUND ${battleState.round} / ${modeLabel}`;
       document.getElementById("shoot-launcher-body").textContent = eq.launcher.name.slice(0, 10);
 
       const overlay = document.getElementById("shoot-overlay");
@@ -2247,18 +2362,48 @@
       }
     });
 
-    function createCpuEquipment() {
+    function createCpuEquipmentForMode(mode) {
       const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const filterByRarities = (arr, allowed) => {
+        const sub = arr.filter(item => allowed.includes(item.rarity));
+        return sub.length ? sub : arr;
+      };
+
+      if (mode === "lv100") {
+        const high = ["SSR", "SR"];
+        return {
+          blade: pick(filterByRarities(DB.blade, high)),
+          ratchet: pick(filterByRarities(DB.ratchet, high)),
+          bit: pick(filterByRarities(DB.bit, high)),
+          launcher: pick(filterByRarities(DB.launcher, high))
+        };
+      }
+
+      // 適応ランク: 自分のランクに応じて出現レアリティを調整
+      const r = saveData.rank;
+      let allowed = ["N"];
+      if (r >= 25) allowed = ["SR", "SSR"];
+      else if (r >= 15) allowed = ["R", "SR", "SSR"];
+      else if (r >= 7) allowed = ["N", "R", "SR"];
+      else if (r >= 3) allowed = ["N", "R"];
+
       return {
-        blade: pick(DB.blade),
-        ratchet: pick(DB.ratchet),
-        bit: pick(DB.bit),
-        launcher: pick(DB.launcher)
+        blade: pick(filterByRarities(DB.blade, allowed)),
+        ratchet: pick(filterByRarities(DB.ratchet, allowed)),
+        bit: pick(filterByRarities(DB.bit, allowed)),
+        launcher: pick(filterByRarities(DB.launcher, allowed))
       };
     }
 
-    function createFighterEntity(eq, spinDir, isPlayer, shootPower) {
-      const stats = calculateBeyStats(eq);
+    function createFighterEntity(eq, spinDir, isPlayer, shootPower, statMultiplier = 1.0) {
+      const baseStats = calculateBeyStats(eq);
+      const stats = {
+        atk: Math.round(baseStats.atk * statMultiplier),
+        def: Math.round(baseStats.def * statMultiplier),
+        sta: Math.round(baseStats.sta * statMultiplier),
+        burstRes: Math.round(baseStats.burstRes * statMultiplier)
+      };
+
       const mesh = createBey3DModel(eq);
       const startAngle = isPlayer ? Math.PI * 0.75 : -Math.PI * 0.25;
       const startRadius = 4.4;
@@ -2286,16 +2431,22 @@
 
     function launchBattleRound(shootPower) {
       const pEq = getEquippedParts();
-      const cEq = createCpuEquipment();
-      const cDir = Math.random() < 0.25 ? "left" : "right";
+      const isLv100 = battleState.mode === "lv100";
+      const cEq = createCpuEquipmentForMode(battleState.mode);
+      const cDir = Math.random() < (isLv100 ? 0.45 : 0.25) ? "left" : "right";
 
-      document.getElementById("hud-c-beyname").textContent = `${getBeyFullName(cEq)} (${cDir === "left" ? "左" : "右"})`;
+      const rankBonus = Math.min(0.45, (saveData.rank - 1) * 0.012);
+      const cpuStatMult = isLv100 ? 1.65 : (0.88 + rankBonus);
+      const cpuShootPower = isLv100 ? 1.24 : Math.min(1.15, 0.78 + (saveData.rank - 1) * 0.008 + Math.random() * 0.14);
 
-      battleState.player = createFighterEntity(pEq, saveData.spinDirection, true, shootPower);
-      battleState.cpu = createFighterEntity(cEq, cDir, false, 0.85 + Math.random() * 0.25);
+      const tag = isLv100 ? "LV.100" : `RANK ${saveData.rank}`;
+      document.getElementById("hud-c-beyname").textContent = `${getBeyFullName(cEq)} (${cDir === "left" ? "左" : "右"} / ${tag})`;
+
+      battleState.player = createFighterEntity(pEq, saveData.spinDirection, true, shootPower, 1.0);
+      battleState.cpu = createFighterEntity(cEq, cDir, false, cpuShootPower, cpuStatMult);
       battleState.roundActive = true;
 
-      showBanner("GO SHOOT!!", "#00e5ff");
+      showBanner(isLv100 ? "VS CP LV.100!! GO SHOOT!!" : "GO SHOOT!!", isLv100 ? "#ff2a5f" : "#00e5ff");
     }
 
     function clearRoundEntities() {
@@ -2354,8 +2505,8 @@
         c.z += nz * overlap * 0.5;
 
         const relSpeed = Math.hypot(p.vx - c.vx, p.vz - c.vz);
-        const pKnock = (0.08 + p.stats.atk * 0.0016) * (1.1 - c.stats.def * 0.004);
-        const cKnock = (0.08 + c.stats.atk * 0.0016) * (1.1 - p.stats.def * 0.004);
+        const pKnock = (0.08 + p.stats.atk * 0.0016) * Math.max(0.45, 1.1 - c.stats.def * 0.004);
+        const cKnock = (0.08 + c.stats.atk * 0.0016) * Math.max(0.45, 1.1 - p.stats.def * 0.004);
 
         p.vx -= nx * cKnock;
         p.vz -= nz * cKnock;
@@ -2459,16 +2610,22 @@
       battleState.roundActive = false;
       clearRoundEntities();
 
-      const coinReward = isVictory ? 350 + saveData.rank * 30 : 80;
-      const diaReward = isVictory && Math.random() < 0.35 ? 1 : 0;
+      const isLv100 = battleState.mode === "lv100";
+      const coinReward = isVictory
+        ? (isLv100 ? 1500 + saveData.rank * 50 : 350 + saveData.rank * 30)
+        : (isLv100 ? 150 : 80);
+      const diaReward = isVictory
+        ? (isLv100 ? 3 : (Math.random() < 0.35 ? 1 : 0))
+        : 0;
+      const expGain = isLv100 ? 180 : 50;
 
       saveData.bcoin += coinReward;
       saveData.diamond += diaReward;
       if (isVictory) {
         saveData.wins += 1;
-        saveData.exp += 50;
-        if (saveData.exp >= saveData.rank * 100 && saveData.rank < MAX_RANK) {
-          saveData.exp = 0;
+        saveData.exp += expGain;
+        while (saveData.exp >= saveData.rank * 100 && saveData.rank < MAX_RANK) {
+          saveData.exp -= saveData.rank * 100;
           saveData.rank += 1;
         }
       } else {
