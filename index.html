@@ -1607,6 +1607,15 @@ const TYPE_LABELS = {
   balance: '⚖️ バランス'
 };
 
+function getRankTitle(rank) {
+  const r = Math.min(MAX_RANK, Math.max(1, Number(rank) || 1));
+  let current = 'ビギナー';
+  for (const item of RANK_TITLES) {
+    if (r >= item.minRank) current = item.title;
+  }
+  return current;
+}
+
 function updateHeaderUI() {
   const displayName = authSession ? authSession.name : 'ゲスト';
   document.getElementById('ui-account-name').textContent = displayName;
@@ -1624,21 +1633,21 @@ function updateHeaderUI() {
 
   const MAX_RANK = 50;
 
-　const RANK_TITLES = [
-  　{ minRank: 1, title: "ビギナー" },
-　  { minRank: 3, title: "ルーキー" },
-　  { minRank: 6, title: "チャレンジャー" },
-　  { minRank: 10, title: "ストライカー" },
-　  { minRank: 15, title: "ブレーダー" },
-　  { minRank: 20, title: "ベテラン" },
-　  { minRank: 25, title: "マスター" },
-　  { minRank: 30, title: "エース" },
-　  { minRank: 35, title: "チャンピオン" },
-　  { minRank: 40, title: "グランドチャンピオン" },
-　  { minRank: 45, title: "ゴッドブレーダー" },
-　  { minRank: 50, title: "レジェンド" }
-　];
-  const title = rankTitles[Math.min(gameData.rank - 1, rankTitles.length - 1)];
+  const RANK_TITLES = [
+    { minRank: 1, title: "ビギナー" },
+    { minRank: 3, title: "ルーキー" },
+    { minRank: 6, title: "チャレンジャー" },
+    { minRank: 10, title: "ストライカー" },
+    { minRank: 15, title: "ブレーダー" },
+    { minRank: 20, title: "ベテラン" },
+    { minRank: 25, title: "マスター" },
+    { minRank: 30, title: "エース" },
+    { minRank: 35, title: "チャンピオン" },
+    { minRank: 40, title: "グランドチャンピオン" },
+    { minRank: 45, title: "ゴッドブレーダー" },
+    { minRank: 50, title: "レジェンド" }
+  ];
+  const title = getRankTitle(gameData.rank);
   document.getElementById('ui-rank').textContent = `RANK ${gameData.rank} (${title})`;
 
   const effBtn = document.getElementById('btn-effect-toggle');
@@ -1650,7 +1659,6 @@ function updateHeaderUI() {
     effBtn.classList.add('off');
   }
 }
-
 function toggleEffects() {
   gameData.effectsOn = !gameData.effectsOn;
   saveGameData();
