@@ -1315,6 +1315,35 @@
   
 const MAX_RANK = 50;
 
+if (typeof gameData === 'undefined') {
+  var gameData = (typeof createFreshProfile === 'function')
+    ? createFreshProfile('ゲスト', 'guest')
+    : {
+        id: 'guest',
+        name: 'ゲスト',
+        bCoin: 500,
+        diamond: 0,
+        ruby: 0,
+        rank: 1,
+        rankExp: 0,
+        spinDir: 'right',
+        effectsOn: true,
+        owned: {
+          blade: ['b_proto'],
+          ratchet: ['r_360'],
+          bit: ['t_flat'],
+          launcher: ['l_std_winder']
+        },
+        equipped: {
+          blade: 'b_proto',
+          ratchet: 'r_360',
+          bit: 't_flat',
+          launcher: 'l_std_winder'
+        },
+        presets: Array.from({ length: 8 }, () => null)
+      };
+}
+
 /* =========================================================================
    0. Web Audio API 効果音＆BGMシステム
    ========================================================================= */
