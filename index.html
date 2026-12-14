@@ -3196,6 +3196,103 @@ window.addEventListener('keydown', (e) => {
 /* =========================================================================
    9. バトルロジック
    ========================================================================= */
+function createShootPayload(shootPower, angle = 0) {
+  return {
+    shootPower: typeof shootPower === 'number' ? shootPower : 75,
+    shootAngle: typeof angle === 'number' ? angle : 0,
+    spinDir: gameData.spinDir || 'right'
+  };
+}
+
+function executeBattleLaunch(launchData) {
+  const myPower = launchData.myPower;
+  const oppPower = launchData.oppPower;
+  spawnFighters(myPower, oppPower);
+  battleState.mode = 'fighting';
+  showBattleBanner('BATTLE START!');
+}
+
+function startNextRound() {
+  clearBurstFragments();
+  clearSparks();
+  if (playerBeyObj) scene.remove(playerBeyObj.mesh);
+  if (cpuBeyObj) scene.remove(cpuBeyObj.mesh);
+
+  battleState.mode = 'countdown';
+  roomState.roundResolved = false;
+  roomState.myShootData = null;
+  roomState.opponentShootData = null;
+  roomState.onLaunchReady = null;
+
+  document.getElementById('hud-round-text').textContent = `ROUND ${battleState.round}`;
+  document.getElementById('hud-p-beyname').textContent = battleState.playerStats.name;
+
+  const cpuLabel = battleState.battleMode === 'room'
+    ? `${(roomState && roomState.opponentName) || '対戦相手'} (赤)`
+    : battleState.battleMode === 'lv100'
+      ? 'CP LV.100 (赤)'
+      : `CP Lv.${gameData.rank} (赤)`;
+  document.getElementById('hud-c-name').textContent = cpuLabel;
+  document.getElementById('hud-c-beyname').textContent = battleState.cpuStats.name;
+
+  openShootMinigame((playerShootPower, shootAngle = 0) => {
+    if (battleState.battleMode !== 'room') {
+      spawnFighters(playerShootPower);
+      battleState.mode = 'fighting';
+      showBattleBanner('BATTLE START!');
+      return;
+    }
+
+    const myShot = createShootPayload(playerShootPower, shootAngle);
+    roomState.myShootData = myShot;
+
+    sendRoomMessage({
+      type: 'room_shoot',
+      round: battleState.round,
+      shoot: myShot
+    });
+
+    if (roomState.role === 'host') {
+      const tryHostFinalizeLaunch = () => {
+        if (!roomState.myShootData || !roomState.opponentShootData) return false;
+        const hostLaunch = {
+          myPower: roomState.myShootData.shootPower,
+          oppPower: roomState.opponentShootData.shootPower,
+          myAngle: roomState.myShootData.shootAngle,
+          oppAngle: roomState.opponentShootData.shootAngle,
+          mySpinDir: roomState.myShootData.spinDir,
+          oppSpinDir: roomState.opponentShootData.spinDir
+        };
+        const guestLaunch = {
+          myPower: roomState.opponentShootData.shootPower,
+          oppPower: roomState.myShootData.shootPower,
+          myAngle: roomState.opponentShootData.shootAngle,
+          oppAngle: roomState.myShootData.shootAngle,
+          mySpinDir: roomState.opponentShootData.spinDir,
+          oppSpinDir: roomState.myShootData.spinDir
+        };
+        sendRoomMessage({
+          type: 'room_launch',
+          round: battleState.round,
+          launch: guestLaunch
+        });
+        executeBattleLaunch(hostLaunch);
+        return true;
+      };
+
+      if (!tryHostFinalizeLaunch()) {
+        roomState.onLaunchReady = tryHostFinalizeLaunch;
+        showBattleBanner('⏳ 相手のシュート待ち…');
+      }
+    } else {
+      roomState.onLaunchReady = (guestLaunch) => {
+        executeBattleLaunch(guestLaunch);
+      };
+      showBattleBanner('⏳ ホストの発射確定待ち…');
+    }
+  });
+}
+  
 function generateCpuBuild(rank) {
   const blades = (PARTS_DB && PARTS_DB.blade) || [];
   const ratchets = (PARTS_DB && PARTS_DB.ratchet) || [];
@@ -3281,10 +3378,10 @@ function startMatchFlow(mode = 'adaptive') {
 
   openScreen('battle');
   updateBattleScoreHUD();
-  startNextRound();
+  Round();
 }
 
-function startNextRound() {
+function Round() {
   clearBurstFragments();
   clearSparks();
   if (playerBeyObj) scene.remove(playerBeyObj.mesh);
@@ -3763,18 +3860,26 @@ function updateBattleScoreHUD() {
   document.querySelectorAll('#hud-c-dots .score-dot').forEach((d, i) => d.classList.toggle('filled', i < battleState.cpuScore));
 }
 
-function endRound(winner, finishName, pts) {
-  if (battleState.mode !== 'fighting') return;
+function applyOfficialRoundResult(myWinner, finishName, pts, syncedScores = null) {
+  if (roomState.roundResolved) return;
+  roomState.roundResolved = true;
   battleState.mode = 'roundEnd';
 
-  if (winner === 'player') {
+  if (syncedScores && typeof syncedScores.playerScore === 'number' && typeof syncedScores.cpuScore === 'number') {
+    battleState.playerScore = syncedScores.playerScore;
+    battleState.cpuScore = syncedScores.cpuScore;
+  } else if (myWinner === 'player') {
     battleState.playerScore = Math.min(4, battleState.playerScore + pts);
+  } else {
+    battleState.cpuScore = Math.min(4, battleState.cpuScore + pts);
+  }
+
+  if (myWinner === 'player') {
     SoundEngine.playFinish(true);
     showBattleBanner(`🎉 ${finishName}！ +${pts}PT!`);
   } else {
-    battleState.cpuScore = Math.min(4, battleState.cpuScore + pts);
     SoundEngine.playFinish(false);
-    showBattleBanner(`CPの${finishName}！ (+${pts}PT)`);
+    showBattleBanner(`相手の${finishName}！ (+${pts}PT)`);
   }
 
   updateBattleScoreHUD();
@@ -3787,6 +3892,59 @@ function endRound(winner, finishName, pts) {
       startNextRound();
     }
   }, 1800);
+}
+
+function finalizeHostRound(hostWinner, finishName, pts) {
+  if (roomState.roundResolved) return;
+  if (battleState.mode !== 'fighting' && battleState.battleMode !== 'room') return;
+
+  const nextPlayerScore = hostWinner === 'player'
+    ? Math.min(4, battleState.playerScore + pts)
+    : battleState.playerScore;
+  const nextCpuScore = hostWinner !== 'player'
+    ? Math.min(4, battleState.cpuScore + pts)
+    : battleState.cpuScore;
+
+  const guestWinner = hostWinner === 'player' ? 'cpu' : 'player';
+
+  sendRoomMessage({
+    type: 'room_round_end',
+    round: battleState.round,
+    winner: guestWinner,
+    finishName: finishName || 'フィニッシュ',
+    pts: pts || 1,
+    scoresForGuest: {
+      playerScore: nextCpuScore,
+      cpuScore: nextPlayerScore
+    }
+  });
+
+  applyOfficialRoundResult(hostWinner, finishName, pts, {
+    playerScore: nextPlayerScore,
+    cpuScore: nextCpuScore
+  });
+}
+
+function endRound(winner, finishName, pts) {
+  if (battleState.mode !== 'fighting') return;
+  if (roomState.roundResolved) return;
+
+  if (battleState.battleMode !== 'room') {
+    applyOfficialRoundResult(winner, finishName, pts);
+    return;
+  }
+
+  if (roomState.role === 'host') {
+    finalizeHostRound(winner, finishName, pts);
+  } else {
+    sendRoomMessage({
+      type: 'room_report_finish',
+      round: battleState.round,
+      winnerFromGuest: winner,
+      finishName: finishName || 'フィニッシュ',
+      pts: pts || 1
+    });
+  }
 }
 
 function showMatchResult(isWin) {
@@ -3930,7 +4088,11 @@ const roomState = {
   role: null, // 'host' | 'guest'
   opponentName: null,
   opponentBuild: null,
-  isRoomMatch: false
+  isRoomMatch: false,
+  myShootData: null,
+  opponentShootData: null,
+  onLaunchReady: null,
+  roundResolved: false
 };
 
 function setRoomError(msg) {
@@ -4170,6 +4332,48 @@ function beginRoomBattle(opponentInfo) {
 
 function handleRoomMessage(msg) {
   if (!msg || !msg.type) return;
+
+  if (msg.type === 'room_shoot') {
+    if (msg.round && msg.round !== battleState.round) return;
+    roomState.opponentShootData = msg.shoot || { shootPower: 75, shootAngle: 0, spinDir: 'right' };
+    if (roomState.role === 'host' && typeof roomState.onLaunchReady === 'function') {
+      const cb = roomState.onLaunchReady;
+      roomState.onLaunchReady = null;
+      cb();
+    }
+    return;
+  }
+
+  if (msg.type === 'room_launch') {
+    if (msg.round && msg.round !== battleState.round) return;
+    if (roomState.role === 'guest' && typeof roomState.onLaunchReady === 'function') {
+      const cb = roomState.onLaunchReady;
+      roomState.onLaunchReady = null;
+      cb(msg.launch);
+    }
+    return;
+  }
+
+  if (msg.type === 'room_report_finish') {
+    if (roomState.role !== 'host') return;
+    if (msg.round && msg.round !== battleState.round) return;
+    if (roomState.roundResolved) return;
+    const hostWinner = msg.winnerFromGuest === 'player' ? 'cpu' : 'player';
+    finalizeHostRound(hostWinner, msg.finishName, msg.pts);
+    return;
+  }
+
+  if (msg.type === 'room_round_end') {
+    if (msg.round && msg.round !== battleState.round) return;
+    if (roomState.roundResolved) return;
+    applyOfficialRoundResult(
+      msg.winner,
+      msg.finishName || 'フィニッシュ',
+      msg.pts || 1,
+      msg.scoresForGuest || null
+    );
+    return;
+  }
 
   if (msg.type === 'error') {
     setRoomError(msg.message || 'ルーム通信でエラーが起きたで！');
