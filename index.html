@@ -3120,6 +3120,25 @@ window.addEventListener('keydown', (e) => {
 /* =========================================================================
    9. バトルロジック
    ========================================================================= */
+function generateCpuBuild(rank) {
+  const blades = (PARTS_DB && PARTS_DB.blade) || [];
+  const ratchets = (PARTS_DB && PARTS_DB.ratchet) || [];
+  const bits = (PARTS_DB && PARTS_DB.bit) || [];
+
+  const maxTier = rank >= 50
+    ? blades.length
+    : rank === 1 ? 4 : rank === 2 ? 8 : rank === 3 ? 14 : blades.length;
+
+  const pick = (arr) => arr[Math.floor(Math.random() * Math.max(1, Math.min(maxTier, arr.length)))];
+
+  return {
+    blade: pick(blades).id,
+    ratchet: pick(ratchets).id,
+    bit: pick(bits).id,
+    launcher: 'l_std_winder'
+  };
+}
+  
 const battleState = {
   mode: 'preview',
   battleMode: 'adaptive', // 'adaptive' または 'lv100'
