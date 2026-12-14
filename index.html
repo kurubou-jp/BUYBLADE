@@ -1342,26 +1342,7 @@ function setActiveAccountAsMain() {
   
 const MAX_RANK = 50;
 
-function logoutAccount() {
-  if (typeof syncActiveAccountProgress === 'function') {
-    syncActiveAccountProgress();
-  }
-  if (typeof saveSession === 'function') {
-    saveSession(null);
-  }
-  if (typeof accountManager !== 'undefined') {
-    accountManager.activeId = null;
-  }
-  if (typeof updateHeaderUI === 'function') {
-    updateHeaderUI();
-  }
-  if (typeof renderAccountScreenUI === 'function') {
-    renderAccountScreenUI();
-  }
-  if (typeof setAuthStatus === 'function') {
-    setAuthStatus('ログアウトしたで。', 'success');
-  }
-}
+
 /* =========================================================================
    0. Web Audio API 効果音＆BGMシステム
    ========================================================================= */
@@ -2063,12 +2044,24 @@ async function handleAuthSubmit(ev) {
 }
 
 function logoutAccount() {
-  saveSession(null);
-  gameData = loadInitialGameData();
-  renderAccountScreen();
-  renderHomeScreen();
-  drawSideView();
-  showBattleBanner('🚪 ログアウトしたで');
+  if (typeof syncActiveAccountProgress === 'function') {
+    syncActiveAccountProgress();
+  }
+  if (typeof saveSession === 'function') {
+    saveSession(null);
+  }
+  if (typeof accountManager !== 'undefined') {
+    accountManager.activeId = null;
+  }
+  if (typeof updateHeaderUI === 'function') {
+    updateHeaderUI();
+  }
+  if (typeof renderAccountScreenUI === 'function') {
+    renderAccountScreenUI();
+  }
+  if (typeof setAuthStatus === 'function') {
+    setAuthStatus('ログアウトしたで。', 'success');
+  }
 }
 
 function updateSpinButtonsUI() {
