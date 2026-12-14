@@ -1273,2480 +1273,1283 @@
     </div>
   </div>
 <script>
-/* =========================================================================
-   0. Web Audio API 効果音＆BGMシステム
-   ========================================================================= */
-const SoundEngine = {
-  ctx: null,
-  bgmTimer: null,
-  bgmStep: 0,
-
-  ensureCtx() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
-  },
-
-  isEnabled() {
-    return Boolean(gameData && gameData.effectsOn);
-  },
-
-  playTone(freq, endFreq, duration, type = 'triangle', gainVal = 0.14) {
-    if (!this.isEnabled()) return;
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (endFreq !== null) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    // =========================================================================
+    // 1. パーツデータベース読み込み（通信エラー対応） & ランク設定
+    // =========================================================================
+    let partsDbErrorMessage = null;
+    if (typeof PARTS_DB === "undefined" || !PARTS_DB || typeof PARTS_DB !== "object") {
+      partsDbErrorMessage = "通信エラー: parts-db.js の読み込みに失敗したで。ネット接続を確認してページを再読み込みしてな。";
     }
 
-    gain.gain.setValueAtTime(gainVal, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    const DB = partsDbErrorMessage ? null : PARTS_DB;
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration);
-  },
-
-  playShoot() {
-    if (!this.isEnabled()) return;
-    this.playTone(180, 920, 0.28, 'sawtooth', 0.18);
-    setTimeout(() => this.playTone(420, 1250, 0.18, 'triangle', 0.14), 60);
-  },
-
-  playHit(heavy = false) {
-    if (!this.isEnabled()) return;
-    this.playTone(heavy ? 190 : 260, 55, heavy ? 0.22 : 0.14, 'square', heavy ? 0.18 : 0.11);
-  },
-
-  playOverloadFly() {
-    if (!this.isEnabled()) return;
-    this.playTone(760, 110, 0.34, 'sawtooth', 0.2);
-    setTimeout(() => this.playTone(540, 80, 0.26, 'square', 0.15), 70);
-  },
-
-  playGearPush() {
-    if (!this.isEnabled()) return;
-    this.playTone(300, 780, 0.18, 'sawtooth', 0.12);
-    setTimeout(() => this.playTone(520, 980, 0.16, 'triangle', 0.12), 80);
-  },
-
-  playFinish(win = true) {
-    if (!this.isEnabled()) return;
-    const notes = win ? [523.25, 659.25, 783.99, 1046.5] : [392.0, 349.23, 311.13, 261.63];
-    notes.forEach((n, i) => {
-      setTimeout(() => this.playTone(n, n * 1.02, 0.22, 'triangle', 0.14), i * 110);
-    });
-  },
-
-  startBgm() {
-    this.stopBgm();
-    if (!this.isEnabled()) return;
-    this.ensureCtx();
-    const bassPattern = [110, 110, 146.83, 110, 164.81, 146.83, 130.81, 110];
-    const leadPattern = [440, 0, 523.25, 659.25, 587.33, 523.25, 659.25, 783.99];
-
-    this.bgmTimer = setInterval(() => {
-      if (!this.isEnabled() || !this.ctx || this.ctx.state !== 'running') return;
-      const step = this.bgmStep % 8;
-      const bFreq = bassPattern[step];
-      const lFreq = leadPattern[step];
-
-      this.playTone(bFreq, bFreq, 0.15, 'triangle', 0.045);
-      if (lFreq > 0) {
-        this.playTone(lFreq, lFreq, 0.12, 'sine', 0.03);
+    function ensurePartsDbLoaded() {
+      if (partsDbErrorMessage) {
+        alert(partsDbErrorMessage);
+        return false;
       }
-      this.bgmStep += 1;
-    }, 220);
-  },
-
-  stopBgm() {
-    if (this.bgmTimer) {
-      clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
+      return true;
     }
-  }
-};
 
-/* =========================================================================
-   1. パーツデータベース参照
-   ========================================================================= */
-const FALLBACK_PARTS_DB = {
-  blade: [
-    { id: 'b_proto', name: 'プロトセイバー', type: 'balance', rarity: 'N', price: 0, atk: 12, def: 13, sta: 14, burstRes: 18, weight: 1.0, balance: 0.82, sharpness: 0.45, speed: 1.25, color: 0x0ea5e9, accent: 0x7dd3fc, bladeStyle: 'twin_slash' }
-  ],
-  ratchet: [
-    { id: 'r_360', name: '3-60 (3爪低重心)', type: 'balance', rarity: 'N', price: 0, atk: 11, def: 12, sta: 14, burstRes: 19, weight: 1.0, balance: 0.85, height: 0.20, radius: 0.56, lugs: 3, color: 0x64748b }
-  ],
-  bit: [
-    { id: 't_flat', name: 'F (太フラット軸)', type: 'attack', rarity: 'N', price: 0, atk: 14, def: 10, sta: 12, burstRes: 18, weight: 1.0, balance: 0.78, sharpness: 0.40, speed: 1.55, gearBoost: 1.80, friction: 0.014, color: 0x0284c7, tipType: 'flat' }
-  ],
-  launcher: [
-    { id: 'l_std_winder', name: 'スタンダードワインダー', type: 'balance', rarity: 'N', price: 0, desc: '基本のワインダーランチャー。初速と回転のバランスが良い。', launchSpeedMult: 1.0, spinPowerMult: 1.0, stabilityBonus: 0.0, critBonus: 0.0, color: 0x0284c7, style: 'winder', unlocked: true }
-  ]
-};
+    const CATEGORY_LABELS = {
+      blade: "ブレード",
+      ratchet: "ラチェット",
+      bit: "ビット",
+      launcher: "ランチャー"
+    };
 
-const PARTS_DB = (window.PARTS_DB && window.PARTS_DB.blade && window.PARTS_DB.launcher)
-  ? window.PARTS_DB
-  : FALLBACK_PARTS_DB;
+    const MAX_RANK = 50;
 
-/* =========================================================================
-   2. ユーザー名＆パスワード認証アカウントシステム（自動クラウド保存）
-   ========================================================================= */
-const SUPABASE_URL = 'https://pmtommmdzjffokzcxpfx.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_6amDL1xIeYjo-3I3qnAbNg_tt5p2si6';
+    const RANK_TITLES = [
+      { minRank: 1, title: "ビギナー" },
+      { minRank: 2, title: "スターター" },
+      { minRank: 3, title: "ルーキー" },
+      { minRank: 5, title: "チャレンジャー" },
+      { minRank: 7, title: "ストライカー" },
+      { minRank: 9, title: "ブレーダー" },
+      { minRank: 12, title: "ベテラン" },
+      { minRank: 15, title: "マスター" },
+      { minRank: 18, title: "エキスパート" },
+      { minRank: 22, title: "エース" },
+      { minRank: 26, title: "チャンピオン" },
+      { minRank: 30, title: "グランドチャンピオン" },
+      { minRank: 35, title: "ワールドブレーダー" },
+      { minRank: 40, title: "ゴッドブレーダー" },
+      { minRank: 45, title: "アルティメット" },
+      { minRank: 50, title: "レジェンド" }
+    ];
 
-const SESSION_KEY = 'BUYBLADE_AUTH_SESSION_V1';
-const GUEST_SAVE_KEY = 'BUYBLADE_GUEST_SAVE_V1';
-const MAX_PRESETS = 8;
+    // =========================================================================
+    // 2. セーブデータ・アカウント管理
+    // =========================================================================
+    const STORAGE_ACCOUNTS_KEY = "buybladet_accounts_v1";
+    const STORAGE_ACTIVE_USER_KEY = "buybladet_active_user_v1";
+    const STORAGE_GUEST_KEY = "buybladet_guest_save_v1";
 
-let currentAuthMode = 'login';
-let authSession = loadSession();
-let gameData = loadInitialGameData();
-
-function createFreshProfile(name = 'ゲスト', id = 'guest') {
-  return {
-    id,
-    name,
-    bCoin: 500,
-    diamond: 0,
-    ruby: 0,
-    rank: 1,
-    rankExp: 0,
-    spinDir: 'right',
-    effectsOn: true,
-    owned: {
-      blade: ['b_proto'],
-      ratchet: ['r_360'],
-      bit: ['t_flat'],
-      launcher: ['l_std_winder']
-    },
-    equipped: {
-      blade: 'b_proto',
-      ratchet: 'r_360',
-      bit: 't_flat',
-      launcher: 'l_std_winder'
-    },
-    presets: Array.from({ length: MAX_PRESETS }, () => null)
-  };
-}
-
-function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest') {
-  const base = createFreshProfile(fallbackName, fallbackId);
-  const p = raw || {};
-  const normalizedPresets = Array.from({ length: MAX_PRESETS }, (_, i) => {
-    return (Array.isArray(p.presets) && p.presets[i]) ? p.presets[i] : null;
-  });
-  return {
-    ...base,
-    ...p,
-    id: p.id || fallbackId,
-    name: (p.name && String(p.name).trim()) ? String(p.name).trim().slice(0, 20) : fallbackName,
-    spinDir: p.spinDir === 'left' ? 'left' : 'right',
-    effectsOn: typeof p.effectsOn === 'boolean' ? p.effectsOn : true,
-    owned: {
-      ...base.owned,
-      ...(p.owned || {})
-    },
-    equipped: {
-      ...base.equipped,
-      ...(p.equipped || {})
-    },
-    presets: normalizedPresets
-  };
-}
-
-function loadSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.id && parsed.name && parsed.passwordHash) return parsed;
-  } catch (e) {}
-  return null;
-}
-
-function saveSession(sess) {
-  authSession = sess;
-  if (sess) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-  } else {
-    localStorage.removeItem(SESSION_KEY);
-  }
-}
-
-function loadInitialGameData() {
-  if (authSession) {
-    try {
-      const cached = localStorage.getItem(`BUYBLADE_USER_${authSession.id}`);
-      if (cached) return normalizeProfile(JSON.parse(cached), authSession.name, authSession.id);
-    } catch (e) {}
-    return createFreshProfile(authSession.name, authSession.id);
-  }
-  try {
-    const rawGuest = localStorage.getItem(GUEST_SAVE_KEY);
-    if (rawGuest) return normalizeProfile(JSON.parse(rawGuest), 'ゲスト', 'guest');
-  } catch (e) {}
-  return createFreshProfile('ゲスト', 'guest');
-}
-
-async function hashPassword(username, password) {
-  const text = `buyblade_salt:${username.toLowerCase()}:${password}`;
-  if (window.crypto && window.crypto.subtle) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return 'fb_' + (h >>> 0).toString(16);
-}
-
-async function saveGameData() {
-  updateHeaderUI();
-  if (!authSession) {
-    localStorage.setItem(GUEST_SAVE_KEY, JSON.stringify(gameData));
-    return;
-  }
-  localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
-  try {
-    await fetch(`${SUPABASE_URL}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(authSession.id)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
-        'Prefer': 'return=minimal'
-      },
-      body: JSON.stringify({
-        name: authSession.name,
-        profile: gameData,
-        updated_at: new Date().toISOString()
-      })
-    });
-  } catch (e) {}
-}
-
-async function restoreSessionFromCloud() {
-  if (!authSession) return;
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/buyblade_accounts?id=eq.${encodeURIComponent(authSession.id)}&select=id,name,password_hash,profile`,
-      {
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`
-        }
-      }
-    );
-    if (!res.ok) return;
-    const rows = await res.json();
-    if (Array.isArray(rows) && rows.length > 0 && rows[0].password_hash === authSession.passwordHash) {
-      gameData = normalizeProfile(rows[0].profile, rows[0].name, rows[0].id);
-      localStorage.setItem(`BUYBLADE_USER_${authSession.id}`, JSON.stringify(gameData));
-      renderHomeScreen();
-      drawSideView();
-    }
-  } catch (e) {}
-}
-
-function getPartById(category, id) {
-  return (PARTS_DB[category] || []).find(p => p.id === id) || (PARTS_DB[category] || [])[0];
-}
-
-function calcBeyStats(eq) {
-  const b = getPartById('blade', eq.blade);
-  const r = getPartById('ratchet', eq.ratchet);
-  const t = getPartById('bit', eq.bit);
-  const l = getPartById('launcher', eq.launcher);
-  return {
-    name: `${b.name} ${r.name.split(' ')[0]}${t.name.split(' ')[0]}`,
-    blade: b,
-    ratchet: r,
-    bit: t,
-    launcher: l,
-    atk: b.atk + r.atk + t.atk,
-    def: b.def + r.def + t.def,
-    sta: b.sta + r.sta + t.sta,
-    burstRes: b.burstRes + r.burstRes + t.burstRes,
-    speed: t.speed || 1.3,
-    gearBoost: t.gearBoost || 1.6
-  };
-}
-
-/* =========================================================================
-   3. UI更新・認証フォーム操作・画面遷移・横から見た図描画
-   ========================================================================= */
-let currentCustomTab = 'blade';
-let currentShopTab = 'blade';
-let currentIndexTab = 'blade';
-
-const TYPE_LABELS = {
-  attack: '⚔️ アタック',
-  defense: '🛡️ ディフェンス',
-  stamina: '🌀 スタミナ',
-  balance: '⚖️ バランス'
-};
-
-function updateHeaderUI() {
-  const displayName = authSession ? authSession.name : 'ゲスト';
-  document.getElementById('ui-account-name').textContent = displayName;
-
-  const homeSub = document.getElementById('home-account-sub');
-  if (homeSub) {
-    homeSub.textContent = authSession
-      ? `ログイン中: ${authSession.name} (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`
-      : `ゲストプレイ中 (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`;
-  }
-
-  document.getElementById('ui-bcoin').textContent = gameData.bCoin;
-  document.getElementById('ui-diamond').textContent = gameData.diamond;
-  document.getElementById('ui-ruby').textContent = gameData.ruby;
-
-  const rankTitles = ['ビギナー', 'ルーキー', 'チャレンジャー', 'エリート', 'マスター', 'レジェンド'];
-  const title = rankTitles[Math.min(gameData.rank - 1, rankTitles.length - 1)];
-  document.getElementById('ui-rank').textContent = `RANK ${gameData.rank} (${title})`;
-
-  const effBtn = document.getElementById('btn-effect-toggle');
-  if (gameData.effectsOn) {
-    effBtn.textContent = '✨ 効果: ON';
-    effBtn.classList.remove('off');
-  } else {
-    effBtn.textContent = '💤 効果: OFF';
-    effBtn.classList.add('off');
-  }
-}
-
-function toggleEffects() {
-  gameData.effectsOn = !gameData.effectsOn;
-  saveGameData();
-  if (gameData.effectsOn) {
-    SoundEngine.ensureCtx();
-    SoundEngine.startBgm();
-  } else {
-    SoundEngine.stopBgm();
-    document.getElementById('battle-banner').classList.remove('show');
-    clearSparks();
-  }
-}
-
-function switchAuthMode(mode) {
-  currentAuthMode = mode;
-  document.getElementById('tab-auth-login').classList.toggle('active', mode === 'login');
-  document.getElementById('tab-auth-register').classList.toggle('active', mode === 'register');
-
-  const descEl = document.getElementById('auth-mode-desc');
-  const submitBtn = document.getElementById('auth-submit-btn');
-  const passInput = document.getElementById('auth-password');
-
-  setAuthMessage('', '');
-
-  if (mode === 'login') {
-    descEl.textContent = '登録済みのユーザー名とパスワードを入力してセーブデータを読み込むで。';
-    submitBtn.textContent = 'ログインする';
-    passInput.setAttribute('autocomplete', 'current-password');
-  } else {
-    descEl.textContent = '新しいユーザー名とパスワードを登録するで（今のプレイデータもそのまま引き継げる！）。';
-    submitBtn.textContent = '新規登録する';
-    passInput.setAttribute('autocomplete', 'new-password');
-  }
-}
-
-function setAuthMessage(type, text) {
-  const msgEl = document.getElementById('auth-status-msg');
-  if (!msgEl) return;
-  if (!text) {
-    msgEl.className = 'auth-status-msg';
-    msgEl.textContent = '';
-    return;
-  }
-  msgEl.className = `auth-status-msg ${type}`;
-  msgEl.textContent = text;
-}
-
-function renderAccountScreen() {
-  updateHeaderUI();
-  const loggedInView = document.getElementById('auth-logged-in-view');
-  const formView = document.getElementById('auth-form-view');
-
-  if (authSession) {
-    loggedInView.style.display = 'flex';
-    formView.style.display = 'none';
-
-    const stats = calcBeyStats(gameData.equipped);
-    const savedPresets = gameData.presets.filter(Boolean).length;
-    const ownedCount = ['blade', 'ratchet', 'bit', 'launcher'].reduce(
-      (sum, cat) => sum + ((gameData.owned[cat] || []).length),
-      0
-    );
-
-    document.getElementById('acc-current-name').textContent = authSession.name;
-    document.getElementById('acc-current-stats').innerHTML = `
-      RANK ${gameData.rank} ／ 🪙 ${gameData.bCoin} Bコイン ／ 💎 ${gameData.diamond} ／ ♦️ ${gameData.ruby}<br>
-      装備ベイ: <b>${escapeHtml(stats.name)}</b>（${gameData.spinDir === 'right' ? '↻ 右回転' : '↺ 左回転'}）<br>
-      所持パーツ: <b>${ownedCount}</b> 個 ／ 倉庫プリセット: <b>${savedPresets} / ${MAX_PRESETS}</b> 枠
-    `;
-  } else {
-    loggedInView.style.display = 'none';
-    formView.style.display = 'flex';
-    switchAuthMode(currentAuthMode);
-  }
-}
-
-async function handleAuthSubmit(ev) {
-  ev.preventDefault();
-  const usernameInput = document.getElementById('auth-username');
-  const passwordInput = document.getElementById('auth-password');
-  const submitBtn = document.getElementById('auth-submit-btn');
-
-  const username = (usernameInput.value || '').trim();
-  const password = passwordInput.value || '';
-
-  if (username.length < 2) {
-    setAuthMessage('error', 'ユーザー名は2文字以上にしてな！');
-    return;
-  }
-  if (password.length < 4) {
-    setAuthMessage('error', 'パスワードは4文字以上にしてな！');
-    return;
-  }
-
-  submitBtn.disabled = true;
-  setAuthMessage('success', '通信中...');
-
-  try {
-    const passHash = await hashPassword(username, password);
-
-    if (currentAuthMode === 'register') {
-      const checkRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/buyblade_accounts?name=ilike.${encodeURIComponent(username)}&select=id,name`,
-        {
-          headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`
-          }
-        }
-      );
-      if (!checkRes.ok) {
-        setAuthMessage('error', 'サーバーに接続できへんかったわ。SupabaseのSQLを実行したか確認してな！');
-        submitBtn.disabled = false;
-        return;
-      }
-      const existing = await checkRes.json();
-      if (Array.isArray(existing) && existing.length > 0) {
-        setAuthMessage('error', 'そのユーザー名はもう使われとるで！別の名前にしてな。');
-        submitBtn.disabled = false;
-        return;
-      }
-
-      const newId = 'acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-      const newProfile = normalizeProfile({ ...gameData, id: newId, name: username }, username, newId);
-
-      const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/buyblade_accounts`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Prefer': 'return=minimal'
+    function createDefaultSaveData() {
+      return {
+        bcoin: 500,
+        diamond: 0,
+        ruby: 0,
+        rank: 1,
+        exp: 0,
+        wins: 0,
+        losses: 0,
+        effectsEnabled: true,
+        spinDirection: "right",
+        owned: {
+          blade: ["blade_proto"],
+          ratchet: ["ratchet_360"],
+          bit: ["bit_f"],
+          launcher: ["launcher_proto"]
         },
-        body: JSON.stringify([{
-          id: newId,
-          name: username,
-          password_hash: passHash,
-          profile: newProfile,
-          updated_at: new Date().toISOString()
-        }])
-      });
+        equipped: {
+          blade: "blade_proto",
+          ratchet: "ratchet_360",
+          bit: "bit_f",
+          launcher: "launcher_proto"
+        },
+        presets: Array(8).fill(null)
+      };
+    }
 
-      if (!insertRes.ok) {
-        setAuthMessage('error', '登録に失敗したわ。すでに同じユーザー名があるかもしれへん！');
-        submitBtn.disabled = false;
+    let currentUser = null;
+    let saveData = createDefaultSaveData();
+    let currentAuthMode = "login";
+    let currentCustomTab = "blade";
+    let currentShopTab = "blade";
+    let currentIndexTab = "blade";
+
+    function getAllAccounts() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_ACCOUNTS_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveAllAccounts(accounts) {
+      localStorage.setItem(STORAGE_ACCOUNTS_KEY, JSON.stringify(accounts));
+    }
+
+    function normalizeSaveData(raw) {
+      const def = createDefaultSaveData();
+      if (!raw || typeof raw !== "object") return def;
+      return {
+        bcoin: Number.isFinite(raw.bcoin) ? raw.bcoin : def.bcoin,
+        diamond: Number.isFinite(raw.diamond) ? raw.diamond : def.diamond,
+        ruby: Number.isFinite(raw.ruby) ? raw.ruby : def.ruby,
+        rank: Number.isFinite(raw.rank) ? Math.min(MAX_RANK, Math.max(1, raw.rank)) : def.rank,
+        exp: Number.isFinite(raw.exp) ? raw.exp : def.exp,
+        wins: Number.isFinite(raw.wins) ? raw.wins : def.wins,
+        losses: Number.isFinite(raw.losses) ? raw.losses : def.losses,
+        effectsEnabled: typeof raw.effectsEnabled === "boolean" ? raw.effectsEnabled : true,
+        spinDirection: raw.spinDirection === "left" ? "left" : "right",
+        owned: {
+          blade: Array.isArray(raw.owned?.blade) && raw.owned.blade.length ? raw.owned.blade : def.owned.blade,
+          ratchet: Array.isArray(raw.owned?.ratchet) && raw.owned.ratchet.length ? raw.owned.ratchet : def.owned.ratchet,
+          bit: Array.isArray(raw.owned?.bit) && raw.owned.bit.length ? raw.owned.bit : def.owned.bit,
+          launcher: Array.isArray(raw.owned?.launcher) && raw.owned.launcher.length ? raw.owned.launcher : def.owned.launcher
+        },
+        equipped: {
+          blade: raw.equipped?.blade || def.equipped.blade,
+          ratchet: raw.equipped?.ratchet || def.equipped.ratchet,
+          bit: raw.equipped?.bit || def.equipped.bit,
+          launcher: raw.equipped?.launcher || def.equipped.launcher
+        },
+        presets: Array.isArray(raw.presets) && raw.presets.length === 8 ? raw.presets : Array(8).fill(null)
+      };
+    }
+
+    function loadInitialSession() {
+      const savedUser = localStorage.getItem(STORAGE_ACTIVE_USER_KEY);
+      if (savedUser) {
+        const accounts = getAllAccounts();
+        if (accounts[savedUser]) {
+          currentUser = savedUser;
+          saveData = normalizeSaveData(accounts[savedUser].data);
+          return;
+        }
+      }
+      currentUser = null;
+      try {
+        const guestRaw = JSON.parse(localStorage.getItem(STORAGE_GUEST_KEY) || "null");
+        saveData = normalizeSaveData(guestRaw);
+      } catch {
+        saveData = createDefaultSaveData();
+      }
+    }
+
+    function persistSaveData() {
+      if (currentUser) {
+        const accounts = getAllAccounts();
+        if (accounts[currentUser]) {
+          accounts[currentUser].data = saveData;
+          saveAllAccounts(accounts);
+        }
+      } else {
+        localStorage.setItem(STORAGE_GUEST_KEY, JSON.stringify(saveData));
+      }
+    }
+
+    function getPartById(category, id) {
+      if (!DB) return null;
+      const list = DB[category] || [];
+      return list.find(item => item.id === id) || list[0] || null;
+    }
+
+    function getEquippedParts() {
+      if (!DB) return null;
+      return {
+        blade: getPartById("blade", saveData.equipped.blade),
+        ratchet: getPartById("ratchet", saveData.equipped.ratchet),
+        bit: getPartById("bit", saveData.equipped.bit),
+        launcher: getPartById("launcher", saveData.equipped.launcher)
+      };
+    }
+
+    function getBeyFullName(eq = getEquippedParts()) {
+      if (!eq || !eq.blade || !eq.ratchet || !eq.bit) return "通信エラー";
+      const bitShort = eq.bit.name.split(" ")[0];
+      return `${eq.blade.name} ${eq.ratchet.name}${bitShort}`;
+    }
+
+    function calculateBeyStats(eq = getEquippedParts()) {
+      if (!eq || !eq.blade || !eq.ratchet || !eq.bit) {
+        return { atk: 0, def: 0, sta: 0, burstRes: 0 };
+      }
+      const atk = Math.round((eq.blade.atk * 0.55) + (eq.ratchet.atk * 0.2) + (eq.bit.atk * 0.25));
+      const def = Math.round((eq.blade.def * 0.5) + (eq.ratchet.def * 0.25) + (eq.bit.def * 0.25));
+      const sta = Math.round((eq.blade.sta * 0.4) + (eq.ratchet.sta * 0.25) + (eq.bit.sta * 0.35));
+      const burstRes = Math.round((eq.blade.burstRes * 0.35) + (eq.ratchet.burstRes * 0.35) + (eq.bit.burstRes * 0.3));
+      return { atk, def, sta, burstRes };
+    }
+
+    function getRankTitle(rank) {
+      let label = "ビギナー";
+      for (const item of RANK_TITLES) {
+        if (rank >= item.minRank) label = item.title;
+      }
+      return label;
+    }
+
+    // =========================================================================
+    // 3. UI更新・画面遷移
+    // =========================================================================
+    function updateAllUI() {
+      document.getElementById("ui-account-name").textContent = currentUser || "ゲスト";
+      document.getElementById("home-account-sub").textContent = currentUser
+        ? `BUYBLADE T / ログイン中: ${currentUser}（${saveData.wins}勝 ${saveData.losses}敗）`
+        : "BUYBLADE T / ゲストプレイ中（アカウント登録でデータ保存可能）";
+
+      document.getElementById("ui-rank").textContent = `RANK ${saveData.rank} (${getRankTitle(saveData.rank)})`;
+      document.getElementById("ui-bcoin").textContent = saveData.bcoin;
+      document.getElementById("ui-diamond").textContent = saveData.diamond;
+      document.getElementById("ui-ruby").textContent = saveData.ruby;
+
+      const fxBtn = document.getElementById("btn-effect-toggle");
+      if (saveData.effectsEnabled) {
+        fxBtn.textContent = "✨ 効果: ON";
+        fxBtn.classList.remove("off");
+      } else {
+        fxBtn.textContent = "✨ 効果: OFF";
+        fxBtn.classList.add("off");
+      }
+
+      if (partsDbErrorMessage) {
+        document.getElementById("home-bey-name").textContent = partsDbErrorMessage;
+        document.getElementById("home-equipped-pills").innerHTML = "";
+        document.getElementById("home-stat-inline").innerHTML = `<span style="color:#ff5252;">${partsDbErrorMessage}</span>`;
+        document.getElementById("sideview-summary").textContent = partsDbErrorMessage;
         return;
       }
 
-      saveSession({ id: newId, name: username, passwordHash: passHash });
-      gameData = newProfile;
-      localStorage.setItem(`BUYBLADE_USER_${newId}`, JSON.stringify(gameData));
+      const eq = getEquippedParts();
+      const beyName = getBeyFullName(eq);
+      const stats = calculateBeyStats(eq);
 
-      usernameInput.value = '';
-      passwordInput.value = '';
+      document.getElementById("home-bey-name").textContent = beyName;
+      document.getElementById("home-equipped-pills").innerHTML = `
+        <span class="spec-pill">⚔️ ${eq.blade.name}</span>
+        <span class="spec-pill">⚙️ ${eq.ratchet.name}</span>
+        <span class="spec-pill">🔩 ${eq.bit.name}</span>
+        <span class="spec-pill">🚀 ${eq.launcher.name}</span>
+        <span class="spec-pill">${saveData.spinDirection === "right" ? "↻ 右回転" : "↺ 左回転"}</span>
+      `;
+      document.getElementById("home-stat-inline").innerHTML = `
+        <span style="color:#ff5252;">ATK ${stats.atk}</span>
+        <span style="color:#38bdf8;">DEF ${stats.def}</span>
+        <span style="color:#4ade80;">STA ${stats.sta}</span>
+        <span style="color:#fbbf24;">耐バースト ${stats.burstRes}</span>
+      `;
+
+      const rightBtn = document.getElementById("btn-spin-right");
+      const leftBtn = document.getElementById("btn-spin-left");
+      const spinDesc = document.getElementById("spin-direction-desc");
+      if (saveData.spinDirection === "right") {
+        rightBtn.className = "spin-btn active-right";
+        leftBtn.className = "spin-btn";
+        spinDesc.textContent = "現在: 右回転（時計回り）";
+      } else {
+        rightBtn.className = "spin-btn";
+        leftBtn.className = "spin-btn active-left";
+        spinDesc.textContent = "現在: 左回転（反時計回り・吸収＆カウンター特性）";
+      }
+      document.getElementById("sideview-summary").textContent = `${beyName} (${saveData.spinDirection === "right" ? "右回転" : "左回転"})`;
+      drawSideViewCanvas(eq);
+
+      const nowNameEl = document.getElementById("hangar-now-name");
+      if (nowNameEl) {
+        nowNameEl.textContent = beyName;
+        document.getElementById("hangar-now-detail").textContent = ` / ${eq.launcher.name} / ${saveData.spinDirection === "right" ? "右回転" : "左回転"}`;
+      }
+
+      if (typeof rebuildPlayerShowcaseBey === "function") {
+        rebuildPlayerShowcaseBey();
+      }
+    }
+
+    function openScreen(screenId) {
+      if (screenId !== "home" && screenId !== "account" && !ensurePartsDbLoaded()) {
+        return;
+      }
+
+      document.querySelectorAll(".screen").forEach(el => el.classList.remove("active"));
+      const target = document.getElementById(`screen-${screenId}`);
+      if (target) target.classList.add("active");
+
+      updateAllUI();
+
+      if (screenId === "custom") renderCustomItems();
+      if (screenId === "hangar") renderHangarPresets();
+      if (screenId === "shop") renderShopItems();
+      if (screenId === "index") renderIndexItems();
+      if (screenId === "account") renderAccountScreen();
+    }
+
+    function toggleEffects() {
+      saveData.effectsEnabled = !saveData.effectsEnabled;
+      persistSaveData();
+      updateAllUI();
+    }
+
+    function setSpinDirection(dir) {
+      saveData.spinDirection = dir === "left" ? "left" : "right";
+      persistSaveData();
+      updateAllUI();
+    }
+
+    // =========================================================================
+    // 4. 通常ガチャ（500 Bコイン）
+    // =========================================================================
+    function pullNormalGacha() {
+      if (!ensurePartsDbLoaded()) return;
+
+      const cost = 500;
+      if (saveData.bcoin < cost) {
+        alert("Bコインが足りへんで！（必要: 500コイン）");
+        return;
+      }
+
+      saveData.bcoin -= cost;
+
+      const roll = Math.random() * 100;
+      let targetRarity = "N";
+      if (roll < 3) targetRarity = "SSR";
+      else if (roll < 15) targetRarity = "SR";
+      else if (roll < 45) targetRarity = "R";
+
+      const allEntries = [];
+      for (const cat of ["blade", "ratchet", "bit", "launcher"]) {
+        for (const item of DB[cat]) {
+          allEntries.push({ category: cat, item });
+        }
+      }
+
+      let pool = allEntries.filter(e => e.item.rarity === targetRarity);
+      if (!pool.length) pool = allEntries;
+
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      const ownedList = saveData.owned[picked.category];
+      const isNew = !ownedList.includes(picked.item.id);
+
+      let extraText = "";
+      if (isNew) {
+        ownedList.push(picked.item.id);
+        extraText = "✨ NEW GET!!";
+      } else {
+        saveData.bcoin += 200;
+        extraText = "所持済みのため変換: +200 Bコイン";
+      }
+
+      persistSaveData();
+      updateAllUI();
+
+      const rBadge = document.getElementById("gacha-res-rarity");
+      rBadge.textContent = picked.item.rarity;
+      rBadge.className = `rarity rarity-${picked.item.rarity}`;
+      document.getElementById("gacha-res-name").textContent = picked.item.name;
+      document.getElementById("gacha-res-type").textContent = `${CATEGORY_LABELS[picked.category]} / ${picked.item.type}`;
+      document.getElementById("gacha-res-extra").textContent = extraText;
+      document.getElementById("gacha-result-modal").classList.add("show");
+    }
+
+    function closeGachaModal() {
+      document.getElementById("gacha-result-modal").classList.remove("show");
+    }
+
+    // =========================================================================
+    // 5. カスタマイズ / ショップ / 図鑑 / ベイ倉庫 / アカウント画面描画
+    // =========================================================================
+    function renderStatBarsHTML(item, category) {
+      if (category === "launcher") {
+        const pwr = Math.min(100, Math.round((item.powerBonus - 0.8) * 140));
+        const stb = Math.min(100, Math.round((item.stability - 0.8) * 180));
+        return `
+          <div class="stat-bars">
+            <div class="stat-row"><span>出力</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${pwr}%; background:#ff5252;"></div></div><span>x${item.powerBonus.toFixed(2)}</span></div>
+            <div class="stat-row"><span>安定</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${stb}%; background:#38bdf8;"></div></div><span>x${item.stability.toFixed(2)}</span></div>
+          </div>
+        `;
+      }
+      return `
+        <div class="stat-bars">
+          <div class="stat-row"><span>ATK</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${item.atk}%; background:#ff5252;"></div></div><span>${item.atk}</span></div>
+          <div class="stat-row"><span>DEF</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${item.def}%; background:#38bdf8;"></div></div><span>${item.def}</span></div>
+          <div class="stat-row"><span>STA</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${item.sta}%; background:#4ade80;"></div></div><span>${item.sta}</span></div>
+        </div>
+      `;
+    }
+
+    function switchCustomTab(cat, btnEl) {
+      currentCustomTab = cat;
+      btnEl.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+      renderCustomItems();
+    }
+
+    function renderCustomItems() {
+      if (!DB) return;
+      const grid = document.getElementById("custom-items-grid");
+      const list = DB[currentCustomTab] || [];
+      const ownedIds = saveData.owned[currentCustomTab] || [];
+      const equippedId = saveData.equipped[currentCustomTab];
+
+      grid.innerHTML = list.filter(item => ownedIds.includes(item.id)).map(item => {
+        const isEq = item.id === equippedId;
+        return `
+          <div class="item-card ${isEq ? "equipped" : ""}">
+            <div>
+              <div class="card-top-badges">
+                <span class="rarity rarity-${item.rarity}">${item.rarity}</span>
+                <span class="own-badge ${isEq ? "yes" : "no"}">${isEq ? "装備中" : "所持済み"}</span>
+              </div>
+              <div style="font-size:1.05rem; font-weight:900; margin-top:8px;">${item.name}</div>
+              <span class="type-tag">タイプ: ${item.type}</span>
+              ${renderStatBarsHTML(item, currentCustomTab)}
+            </div>
+            <button class="btn ${isEq ? "btn-back" : "btn-custom"}" ${isEq ? "disabled" : ""} onclick="equipPart('${currentCustomTab}', '${item.id}')">
+              ${isEq ? "装備中" : "このパーツを装備"}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function equipPart(category, id) {
+      if (!saveData.owned[category].includes(id)) return;
+      saveData.equipped[category] = id;
+      persistSaveData();
+      updateAllUI();
+      renderCustomItems();
+    }
+
+    function switchShopTab(cat, btnEl) {
+      currentShopTab = cat;
+      btnEl.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+      renderShopItems();
+    }
+
+    function renderShopItems() {
+      if (!DB) return;
+      const grid = document.getElementById("shop-items-grid");
+      const list = DB[currentShopTab] || [];
+      const ownedIds = saveData.owned[currentShopTab] || [];
+
+      grid.innerHTML = list.map(item => {
+        const owned = ownedIds.includes(item.id);
+        const canBuy = !owned && saveData.bcoin >= item.price;
+        return `
+          <div class="item-card ${owned ? "equipped" : ""}">
+            <div>
+              <div class="card-top-badges">
+                <span class="rarity rarity-${item.rarity}">${item.rarity}</span>
+                <span class="own-badge ${owned ? "yes" : "no"}">${owned ? "購入済み" : `🪙 ${item.price}`}</span>
+              </div>
+              <div style="font-size:1.05rem; font-weight:900; margin-top:8px;">${item.name}</div>
+              <span class="type-tag">タイプ: ${item.type}</span>
+              ${renderStatBarsHTML(item, currentShopTab)}
+            </div>
+            <button class="btn ${owned ? "btn-back" : "btn-shop"}" ${owned || !canBuy ? "disabled" : ""} onclick="buyShopPart('${currentShopTab}', '${item.id}')">
+              ${owned ? "所持済み" : (canBuy ? `🪙 ${item.price} で購入` : `コイン不足 (${item.price})`)}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function buyShopPart(category, id) {
+      if (!ensurePartsDbLoaded()) return;
+      const item = getPartById(category, id);
+      if (!item || saveData.owned[category].includes(id)) return;
+      if (saveData.bcoin < item.price) return;
+      saveData.bcoin -= item.price;
+      saveData.owned[category].push(id);
+      persistSaveData();
+      updateAllUI();
+      renderShopItems();
+    }
+
+    function switchIndexTab(cat, btnEl) {
+      currentIndexTab = cat;
+      btnEl.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+      renderIndexItems();
+    }
+
+    function renderIndexItems() {
+      if (!DB) return;
+      let totalAll = 0;
+      let totalOwned = 0;
+      for (const cat of ["blade", "ratchet", "bit", "launcher"]) {
+        totalAll += DB[cat].length;
+        totalOwned += saveData.owned[cat].length;
+      }
+      document.getElementById("index-collection-summary").textContent =
+        `全体収集率: ${totalOwned} / ${totalAll} (${Math.round((totalOwned / Math.max(1, totalAll)) * 100)}%)`;
+
+      const grid = document.getElementById("index-items-grid");
+      const list = DB[currentIndexTab] || [];
+      const ownedIds = saveData.owned[currentIndexTab] || [];
+
+      grid.innerHTML = list.map(item => {
+        const owned = ownedIds.includes(item.id);
+        return `
+          <div class="item-card ${owned ? "" : "unowned-index"}">
+            <div>
+              <div class="card-top-badges">
+                <span class="rarity rarity-${item.rarity}">${item.rarity}</span>
+                <span class="own-badge ${owned ? "yes" : "no"}">${owned ? "所持済み" : "未入手"}</span>
+              </div>
+              <div style="font-size:1.05rem; font-weight:900; margin-top:8px;">${item.name}</div>
+              <span class="type-tag">タイプ: ${item.type}</span>
+              ${renderStatBarsHTML(item, currentIndexTab)}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 6. ベイ倉庫（プリセット8枠）
+    // =========================================================================
+    function renderHangarPresets() {
+      if (!DB) return;
+      const usedCount = saveData.presets.filter(Boolean).length;
+      document.getElementById("hangar-slot-summary").textContent = `保存済み: ${usedCount} / 8 枠`;
+
+      const grid = document.getElementById("hangar-presets-grid");
+      grid.innerHTML = saveData.presets.map((preset, idx) => {
+        if (!preset) {
+          return `
+            <div class="preset-card empty-slot">
+              <div>
+                <div class="preset-slot-tag">SLOT ${idx + 1} - 空きスロット</div>
+                <div style="margin-top:10px; font-size:0.88rem; color:#94a3b8;">現在のカスタムをこの枠に保存できるで。</div>
+              </div>
+              <button class="btn btn-hangar" style="padding:10px; font-size:0.85rem;" onclick="savePresetToSlot(${idx})">📥 現在の装備を保存</button>
+            </div>
+          `;
+        }
+        const b = getPartById("blade", preset.equipped.blade);
+        const r = getPartById("ratchet", preset.equipped.ratchet);
+        const bit = getPartById("bit", preset.equipped.bit);
+        const l = getPartById("launcher", preset.equipped.launcher);
+        return `
+          <div class="preset-card">
+            <div>
+              <div class="preset-slot-tag">SLOT ${idx + 1} (${preset.spinDirection === "left" ? "↺ 左回転" : "↻ 右回転"})</div>
+              <div class="preset-title-row">
+                <div class="preset-name">${preset.name}</div>
+                <div style="display:flex; gap:4px;">
+                  <button class="preset-mini-btn" onclick="renamePresetSlot(${idx})">名前</button>
+                  <button class="preset-mini-btn danger" onclick="deletePresetSlot(${idx})">削除</button>
+                </div>
+              </div>
+              <div class="preset-parts-list" style="margin-top:8px;">
+                ⚔️ ${b ? b.name : "-"}<br/>
+                ⚙️ ${r ? r.name : "-"} / 🔩 ${bit ? bit.name : "-"}<br/>
+                🚀 ${l ? l.name : "-"}
+              </div>
+            </div>
+            <div class="preset-actions">
+              <button class="btn btn-custom" style="padding:9px; font-size:0.82rem;" onclick="loadPresetSlot(${idx})">装備する</button>
+              <button class="btn btn-back" style="padding:9px; font-size:0.82rem;" onclick="savePresetToSlot(${idx})">上書き</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function savePresetToSlot(idx) {
+      if (!ensurePartsDbLoaded()) return;
+      const defaultName = getBeyFullName();
+      const inputName = prompt(`SLOT ${idx + 1} のプリセット名を入力してな:`, defaultName);
+      if (inputName === null) return;
+      saveData.presets[idx] = {
+        name: (inputName.trim() || defaultName).slice(0, 24),
+        spinDirection: saveData.spinDirection,
+        equipped: { ...saveData.equipped }
+      };
+      persistSaveData();
+      renderHangarPresets();
+    }
+
+    function saveCurrentToFirstEmptySlot() {
+      if (!ensurePartsDbLoaded()) return;
+      const emptyIdx = saveData.presets.findIndex(p => p === null);
+      if (emptyIdx === -1) {
+        alert("8枠すべて埋まってるで！どれかを上書きするか削除してな。");
+        return;
+      }
+      savePresetToSlot(emptyIdx);
+    }
+
+    function loadPresetSlot(idx) {
+      const p = saveData.presets[idx];
+      if (!p) return;
+      saveData.equipped = { ...p.equipped };
+      saveData.spinDirection = p.spinDirection || "right";
+      persistSaveData();
+      updateAllUI();
+      renderHangarPresets();
+      showBanner(`📦 「${p.name}」を装備したで！`, "#00e5ff");
+    }
+
+    function renamePresetSlot(idx) {
+      const p = saveData.presets[idx];
+      if (!p) return;
+      const next = prompt("新しいプリセット名:", p.name);
+      if (next === null || !next.trim()) return;
+      p.name = next.trim().slice(0, 24);
+      persistSaveData();
+      renderHangarPresets();
+    }
+
+    function deletePresetSlot(idx) {
+      if (!confirm(`SLOT ${idx + 1} を削除するで？`)) return;
+      saveData.presets[idx] = null;
+      persistSaveData();
+      renderHangarPresets();
+    }
+
+    // =========================================================================
+    // 7. アカウント登録・ログイン
+    // =========================================================================
+    function switchAuthMode(mode) {
+      currentAuthMode = mode;
+      document.getElementById("tab-auth-login").classList.toggle("active", mode === "login");
+      document.getElementById("tab-auth-register").classList.toggle("active", mode === "register");
+      document.getElementById("auth-mode-desc").textContent = mode === "login"
+        ? "登録済みのユーザー名とパスワードを入力してセーブデータを読み込むで。"
+        : "新しいユーザー名とパスワードを登録してデータを保存できるようにするで。";
+      document.getElementById("auth-submit-btn").textContent = mode === "login" ? "ログインする" : "新規登録して開始";
+      const msg = document.getElementById("auth-status-msg");
+      msg.className = "auth-status-msg";
+      msg.textContent = "";
+    }
+
+    function renderAccountScreen() {
+      const loggedView = document.getElementById("auth-logged-in-view");
+      const formView = document.getElementById("auth-form-view");
+      if (currentUser) {
+        loggedView.style.display = "flex";
+        formView.style.display = "none";
+        document.getElementById("acc-current-name").textContent = currentUser;
+        document.getElementById("acc-current-stats").innerHTML = `
+          ランク: <b>RANK ${saveData.rank} (${getRankTitle(saveData.rank)})</b><br/>
+          戦績: <b>${saveData.wins}勝 / ${saveData.losses}敗</b><br/>
+          所持通貨: <b>🪙 ${saveData.bcoin} / 💎 ${saveData.diamond} / ♦️ ${saveData.ruby}</b>
+        `;
+      } else {
+        loggedView.style.display = "none";
+        formView.style.display = "flex";
+      }
+    }
+
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const username = document.getElementById("auth-username").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const msgEl = document.getElementById("auth-status-msg");
+
+      if (username.length < 2 || password.length < 4) {
+        msgEl.textContent = "ユーザー名は2文字以上、パスワードは4文字以上にしてな！";
+        msgEl.className = "auth-status-msg error";
+        return;
+      }
+
+      const accounts = getAllAccounts();
+      if (currentAuthMode === "register") {
+        if (accounts[username]) {
+          msgEl.textContent = "そのユーザー名はすでに使われてるで！";
+          msgEl.className = "auth-status-msg error";
+          return;
+        }
+        accounts[username] = {
+          password,
+          data: normalizeSaveData(saveData)
+        };
+        saveAllAccounts(accounts);
+        currentUser = username;
+        localStorage.setItem(STORAGE_ACTIVE_USER_KEY, username);
+        updateAllUI();
+        renderAccountScreen();
+      } else {
+        const acc = accounts[username];
+        if (!acc || acc.password !== password) {
+          msgEl.textContent = "ユーザー名かパスワードが違うで！";
+          msgEl.className = "auth-status-msg error";
+          return;
+        }
+        currentUser = username;
+        saveData = normalizeSaveData(acc.data);
+        localStorage.setItem(STORAGE_ACTIVE_USER_KEY, username);
+        updateAllUI();
+        renderAccountScreen();
+      }
+    }
+
+    function logoutAccount() {
+      persistSaveData();
+      currentUser = null;
+      localStorage.removeItem(STORAGE_ACTIVE_USER_KEY);
+      loadInitialSession();
+      updateAllUI();
       renderAccountScreen();
-      renderHomeScreen();
-      drawSideView();
-      showBattleBanner(`🎉 「${username}」で登録完了！`);
-    } else {
-      const loginRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/buyblade_accounts?name=ilike.${encodeURIComponent(username)}&select=id,name,password_hash,profile`,
-        {
-          headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`
+    }
+
+    // =========================================================================
+    // 8. サイドビューキャンバス描画
+    // =========================================================================
+    function drawSideViewCanvas(eq) {
+      const canvas = document.getElementById("sideview-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!eq || !eq.blade || !eq.ratchet || !eq.bit) return;
+
+      const cx = canvas.width / 2;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(40, 104);
+      ctx.lineTo(canvas.width - 40, 104);
+      ctx.stroke();
+
+      ctx.fillStyle = eq.bit.color || "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(cx - 16, 72);
+      ctx.lineTo(cx + 16, 72);
+      ctx.lineTo(cx + 6, 102);
+      ctx.lineTo(cx - 6, 102);
+      ctx.closePath();
+      ctx.fill();
+
+      const rHeight = eq.ratchet.height === 80 ? 24 : 18;
+      const rTop = 72 - rHeight;
+      ctx.fillStyle = eq.ratchet.color || "#94a3b8";
+      ctx.fillRect(cx - 42, rTop, 84, rHeight);
+
+      const bTop = rTop - 20;
+      ctx.fillStyle = eq.blade.color || "#00e5ff";
+      ctx.beginPath();
+      ctx.roundRect(cx - 78, bTop, 156, 20, 8);
+      ctx.fill();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`BLADE: ${eq.blade.name}`, 18, 28);
+      ctx.fillText(`RATCHET: ${eq.ratchet.name}`, 18, 56);
+      ctx.fillText(`BIT: ${eq.bit.name}`, 18, 86);
+    }
+
+    // =========================================================================
+    // 9. Three.js 3Dスタジアム＆ベイバトルエンジン
+    // =========================================================================
+    let scene, camera, renderer;
+    let stadiumGroup, playerShowcaseGroup;
+    let cameraMode = 0;
+
+    function initThreeScene() {
+      const container = document.getElementById("canvas-container");
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x070b14, 0.022);
+
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 13, 15);
+      camera.lookAt(0, 0, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+      scene.add(ambient);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      dirLight.position.set(8, 18, 10);
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight(0x00e5ff, 1.2, 40);
+      rimLight.position.set(-10, 8, -10);
+      scene.add(rimLight);
+
+      buildStadiumMesh();
+      rebuildPlayerShowcaseBey();
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function buildStadiumMesh() {
+      stadiumGroup = new THREE.Group();
+
+      const outerGeo = new THREE.CylinderGeometry(9.6, 10.2, 1.8, 48, 1, true);
+      const outerMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        side: THREE.DoubleSide,
+        metalness: 0.5,
+        roughness: 0.35
+      });
+      const outerWall = new THREE.Mesh(outerGeo, outerMat);
+      outerWall.position.y = 0.7;
+      stadiumGroup.add(outerWall);
+
+      const floorGeo = new THREE.CircleGeometry(9.5, 48);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.25,
+        roughness: 0.55
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      stadiumGroup.add(floor);
+
+      const gearRingGeo = new THREE.RingGeometry(6.7, 7.25, 48);
+      const gearRingMat = new THREE.MeshBasicMaterial({
+        color: 0x00e676,
+        side: THREE.DoubleSide
+      });
+      const gearRing = new THREE.Mesh(gearRingGeo, gearRingMat);
+      gearRing.rotation.x = -Math.PI / 2;
+      gearRing.position.y = 0.03;
+      stadiumGroup.add(gearRing);
+
+      const extremeGeo = new THREE.RingGeometry(7.3, 9.4, 24, 1, Math.PI * 0.32, Math.PI * 0.36);
+      const extremeMat = new THREE.MeshBasicMaterial({ color: 0xff1744, side: THREE.DoubleSide });
+      const extremeZone = new THREE.Mesh(extremeGeo, extremeMat);
+      extremeZone.rotation.x = -Math.PI / 2;
+      extremeZone.position.y = 0.04;
+      stadiumGroup.add(extremeZone);
+
+      const overMat = new THREE.MeshBasicMaterial({ color: 0xffe500, side: THREE.DoubleSide });
+      const overLeft = new THREE.Mesh(new THREE.RingGeometry(7.3, 9.4, 20, 1, Math.PI * 0.85, Math.PI * 0.3), overMat);
+      overLeft.rotation.x = -Math.PI / 2;
+      overLeft.position.y = 0.04;
+      stadiumGroup.add(overLeft);
+
+      const overRight = new THREE.Mesh(new THREE.RingGeometry(7.3, 9.4, 20, 1, -Math.PI * 0.15, Math.PI * 0.3), overMat);
+      overRight.rotation.x = -Math.PI / 2;
+      overRight.position.y = 0.04;
+      stadiumGroup.add(overRight);
+
+      scene.add(stadiumGroup);
+    }
+
+    function createBey3DModel(eq) {
+      const group = new THREE.Group();
+
+      const bitGeo = new THREE.ConeGeometry(0.32, 0.55, 16);
+      bitGeo.rotateX(Math.PI);
+      const bitMat = new THREE.MeshStandardMaterial({ color: eq.bit.color || "#38bdf8", metalness: 0.4, roughness: 0.3 });
+      const bitMesh = new THREE.Mesh(bitGeo, bitMat);
+      bitMesh.position.y = 0.28;
+      group.add(bitMesh);
+
+      const rH = eq.ratchet.height === 80 ? 0.36 : 0.26;
+      const rGeo = new THREE.CylinderGeometry(0.75, 0.68, rH, eq.ratchet.blades || 6);
+      const rMat = new THREE.MeshStandardMaterial({ color: eq.ratchet.color || "#94a3b8", metalness: 0.6, roughness: 0.3 });
+      const rMesh = new THREE.Mesh(rGeo, rMat);
+      rMesh.position.y = 0.55 + rH / 2;
+      group.add(rMesh);
+
+      const bGeo = new THREE.CylinderGeometry(1.22, 1.05, 0.34, 12);
+      const bMat = new THREE.MeshStandardMaterial({
+        color: eq.blade.color || "#00e5ff",
+        metalness: 0.72,
+        roughness: 0.22,
+        emissive: eq.blade.color || "#00e5ff",
+        emissiveIntensity: 0.18
+      });
+      const bMesh = new THREE.Mesh(bGeo, bMat);
+      bMesh.position.y = 0.55 + rH + 0.17;
+      group.add(bMesh);
+
+      return group;
+    }
+
+    function rebuildPlayerShowcaseBey() {
+      if (!scene || !DB) return;
+      if (playerShowcaseGroup) scene.remove(playerShowcaseGroup);
+      playerShowcaseGroup = createBey3DModel(getEquippedParts());
+      playerShowcaseGroup.position.set(0, 0.2, 0);
+      scene.add(playerShowcaseGroup);
+    }
+
+    // =========================================================================
+    // 10. バトル進行・シュート・物理シミュレーション
+    // =========================================================================
+    const battleState = {
+      active: false,
+      roundActive: false,
+      round: 1,
+      pScore: 0,
+      cScore: 0,
+      player: null,
+      cpu: null
+    };
+
+    let shootAnimId = null;
+    let shootPhase = 0;
+    let shootLocked = false;
+
+    function startMatchFlow() {
+      if (!ensurePartsDbLoaded()) return;
+
+      battleState.active = true;
+      battleState.round = 1;
+      battleState.pScore = 0;
+      battleState.cScore = 0;
+
+      if (playerShowcaseGroup) playerShowcaseGroup.visible = false;
+      openScreen("battle");
+      updateScoreHUD();
+      prepareRoundShoot();
+    }
+
+    function prepareRoundShoot() {
+      battleState.roundActive = false;
+      clearRoundEntities();
+
+      const eq = getEquippedParts();
+      document.getElementById("hud-p-label").textContent = currentUser || "YOU";
+      document.getElementById("hud-p-beyname").textContent = getBeyFullName(eq);
+      document.getElementById("hud-round-text").textContent = `ROUND ${battleState.round}`;
+      document.getElementById("shoot-launcher-body").textContent = eq.launcher.name.slice(0, 10);
+
+      const overlay = document.getElementById("shoot-overlay");
+      overlay.classList.add("active");
+      shootLocked = false;
+      shootPhase = 0;
+
+      const countdownEl = document.getElementById("shoot-countdown");
+      countdownEl.textContent = "3… 2… 1… GO SHOOT!!";
+
+      const animateWinder = () => {
+        if (shootLocked) return;
+        shootPhase += 0.085;
+        const ratio = (Math.sin(shootPhase) + 1) / 2;
+        const cordW = Math.round(60 + ratio * 260);
+        document.getElementById("launcher-cord").style.width = `${cordW}px`;
+        document.getElementById("launcher-handle").style.left = `${112 + cordW}px`;
+        shootAnimId = requestAnimationFrame(animateWinder);
+      };
+      cancelAnimationFrame(shootAnimId);
+      shootAnimId = requestAnimationFrame(animateWinder);
+    }
+
+    function lockShootPower() {
+      const overlay = document.getElementById("shoot-overlay");
+      if (!overlay.classList.contains("active") || shootLocked) return;
+      shootLocked = true;
+      cancelAnimationFrame(shootAnimId);
+
+      const ratio = (Math.sin(shootPhase) + 1) / 2;
+      const shootPower = 0.72 + ratio * 0.48;
+      overlay.classList.remove("active");
+      launchBattleRound(shootPower);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        const overlay = document.getElementById("shoot-overlay");
+        if (overlay && overlay.classList.contains("active")) {
+          e.preventDefault();
+          lockShootPower();
+        }
+      }
+    });
+
+    function createCpuEquipment() {
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      return {
+        blade: pick(DB.blade),
+        ratchet: pick(DB.ratchet),
+        bit: pick(DB.bit),
+        launcher: pick(DB.launcher)
+      };
+    }
+
+    function createFighterEntity(eq, spinDir, isPlayer, shootPower) {
+      const stats = calculateBeyStats(eq);
+      const mesh = createBey3DModel(eq);
+      const startAngle = isPlayer ? Math.PI * 0.75 : -Math.PI * 0.25;
+      const startRadius = 4.4;
+      mesh.position.set(Math.cos(startAngle) * startRadius, 0, Math.sin(startAngle) * startRadius);
+      scene.add(mesh);
+
+      const tangentSpeed = (0.14 + stats.atk * 0.0009) * (eq.bit.speed || 1.0) * (eq.launcher.powerBonus || 1.0) * shootPower;
+      const dirSign = spinDir === "left" ? -1 : 1;
+
+      return {
+        isPlayer,
+        eq,
+        stats,
+        spinDir,
+        mesh,
+        x: mesh.position.x,
+        z: mesh.position.z,
+        vx: -Math.sin(startAngle) * tangentSpeed * dirSign,
+        vz: Math.cos(startAngle) * tangentSpeed * dirSign,
+        spin: 100,
+        burst: 0,
+        overload: 0
+      };
+    }
+
+    function launchBattleRound(shootPower) {
+      const pEq = getEquippedParts();
+      const cEq = createCpuEquipment();
+      const cDir = Math.random() < 0.25 ? "left" : "right";
+
+      document.getElementById("hud-c-beyname").textContent = `${getBeyFullName(cEq)} (${cDir === "left" ? "左" : "右"})`;
+
+      battleState.player = createFighterEntity(pEq, saveData.spinDirection, true, shootPower);
+      battleState.cpu = createFighterEntity(cEq, cDir, false, 0.85 + Math.random() * 0.25);
+      battleState.roundActive = true;
+
+      showBanner("GO SHOOT!!", "#00e5ff");
+    }
+
+    function clearRoundEntities() {
+      if (battleState.player?.mesh) scene.remove(battleState.player.mesh);
+      if (battleState.cpu?.mesh) scene.remove(battleState.cpu.mesh);
+      battleState.player = null;
+      battleState.cpu = null;
+    }
+
+    function stepBattlePhysics() {
+      if (!battleState.active || !battleState.roundActive) return;
+      const p = battleState.player;
+      const c = battleState.cpu;
+      if (!p || !c) return;
+
+      for (const f of [p, c]) {
+        const dist = Math.hypot(f.x, f.z) || 0.001;
+        const pull = 0.0024 + (100 - f.spin) * 0.000018;
+        f.vx -= (f.x / dist) * pull;
+        f.vz -= (f.z / dist) * pull;
+
+        if (dist > 6.55 && dist < 7.35 && f.spin > 25) {
+          const tx = -f.z / dist;
+          const tz = f.x / dist;
+          const sign = f.spinDir === "left" ? -1 : 1;
+          f.vx += tx * 0.014 * sign - (f.x / dist) * 0.012;
+          f.vz += tz * 0.014 * sign - (f.z / dist) * 0.012;
+          f.overload = Math.min(100, f.overload + 0.35);
+        }
+
+        const friction = f.eq.bit.friction || 0.99;
+        f.vx *= friction;
+        f.vz *= friction;
+
+        f.x += f.vx;
+        f.z += f.vz;
+
+        const decay = Math.max(0.025, 0.075 - f.stats.sta * 0.00045);
+        f.spin = Math.max(0, f.spin - decay);
+
+        const rotDir = f.spinDir === "left" ? -1 : 1;
+        f.mesh.rotation.y += (0.12 + f.spin * 0.005) * rotDir;
+        f.mesh.position.set(f.x, 0, f.z);
+      }
+
+      const dx = c.x - p.x;
+      const dz = c.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 2.25 && d > 0.001) {
+        const nx = dx / d;
+        const nz = dz / d;
+        const overlap = 2.25 - d;
+        p.x -= nx * overlap * 0.5;
+        p.z -= nz * overlap * 0.5;
+        c.x += nx * overlap * 0.5;
+        c.z += nz * overlap * 0.5;
+
+        const relSpeed = Math.hypot(p.vx - c.vx, p.vz - c.vz);
+        const pKnock = (0.08 + p.stats.atk * 0.0016) * (1.1 - c.stats.def * 0.004);
+        const cKnock = (0.08 + c.stats.atk * 0.0016) * (1.1 - p.stats.def * 0.004);
+
+        p.vx -= nx * cKnock;
+        p.vz -= nz * cKnock;
+        c.vx += nx * pKnock;
+        c.vz += nz * pKnock;
+
+        const pBurstDmg = Math.max(2, (c.stats.atk * 0.22 - p.stats.burstRes * 0.12) + relSpeed * 18);
+        const cBurstDmg = Math.max(2, (p.stats.atk * 0.22 - c.stats.burstRes * 0.12) + relSpeed * 18);
+        p.burst = Math.min(100, p.burst + pBurstDmg);
+        c.burst = Math.min(100, c.burst + cBurstDmg);
+
+        p.overload = Math.min(100, p.overload + 6 + relSpeed * 16);
+        c.overload = Math.min(100, c.overload + 6 + relSpeed * 16);
+
+        if (saveData.effectsEnabled) {
+          showBanner("CLASH!!", "#ffd740");
+        }
+      }
+
+      updateBattleGaugesHUD();
+
+      if (p.burst >= 100) return endRound(false, 2, "BURST FINISH!! (CP +2pt)");
+      if (c.burst >= 100) return endRound(true, 2, "BURST FINISH!! (+2pt)");
+
+      if (p.overload >= 100) return endRound(false, 2, "OVERLOAD DROP!! (CP +2pt)");
+      if (c.overload >= 100) return endRound(true, 2, "OVERLOAD DROP!! (+2pt)");
+
+      for (const f of [p, c]) {
+        const r = Math.hypot(f.x, f.z);
+        if (r > 8.9) {
+          const isExtreme = f.z < -4.2;
+          if (f.isPlayer) {
+            return endRound(false, isExtreme ? 3 : 2, isExtreme ? "EXTREME FINISH!! (CP +3pt)" : "OVER FINISH!! (CP +2pt)");
+          } else {
+            return endRound(true, isExtreme ? 3 : 2, isExtreme ? "EXTREME FINISH!! (+3pt)" : "OVER FINISH!! (+2pt)");
           }
         }
-      );
-      if (!loginRes.ok) {
-        setAuthMessage('error', 'サーバーに接続できへんかったわ。');
-        submitBtn.disabled = false;
-        return;
-      }
-      const rows = await loginRes.json();
-      if (!Array.isArray(rows) || rows.length === 0) {
-        setAuthMessage('error', 'ユーザー名またはパスワードが違うで！');
-        submitBtn.disabled = false;
-        return;
       }
 
-      const matched = rows.find(r => r.name.toLowerCase() === username.toLowerCase()) || rows[0];
-      if (!matched.password_hash || matched.password_hash !== passHash) {
-        setAuthMessage('error', 'ユーザー名またはパスワードが違うで！');
-        submitBtn.disabled = false;
-        return;
+      if (p.spin <= 0 && c.spin <= 0) {
+        return endRound(true, 0, "DRAW! 引き分け");
       }
-
-      saveSession({ id: matched.id, name: matched.name, passwordHash: passHash });
-      gameData = normalizeProfile(matched.profile, matched.name, matched.id);
-      localStorage.setItem(`BUYBLADE_USER_${matched.id}`, JSON.stringify(gameData));
-
-      if (!gameData.effectsOn) {
-        SoundEngine.stopBgm();
-      }
-
-      usernameInput.value = '';
-      passwordInput.value = '';
-      renderAccountScreen();
-      renderHomeScreen();
-      drawSideView();
-      showBattleBanner(`👤 おかえり、${matched.name}！`);
-    }
-  } catch (e) {
-    setAuthMessage('error', '通信エラーが起きたわ。ネット接続を確認してな！');
-  } finally {
-    submitBtn.disabled = false;
-  }
-}
-
-function logoutAccount() {
-  saveSession(null);
-  gameData = loadInitialGameData();
-  renderAccountScreen();
-  renderHomeScreen();
-  drawSideView();
-  showBattleBanner('🚪 ログアウトしたで');
-}
-
-function updateSpinButtonsUI() {
-  const rBtn = document.getElementById('btn-spin-right');
-  const lBtn = document.getElementById('btn-spin-left');
-  const desc = document.getElementById('spin-direction-desc');
-
-  rBtn.classList.toggle('active-right', gameData.spinDir === 'right');
-  lBtn.classList.toggle('active-left', gameData.spinDir === 'left');
-
-  if (gameData.spinDir === 'right') {
-    desc.textContent = '現在: 右回転（時計回り）';
-  } else {
-    desc.textContent = '現在: 左回転（反時計回り）';
-  }
-}
-
-function setSpinDirection(dir) {
-  gameData.spinDir = dir;
-  saveGameData();
-  updateSpinButtonsUI();
-  renderHomeScreen();
-  drawSideView();
-}
-
-function drawSideView() {
-  const canvas = document.getElementById('sideview-canvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const stats = calcBeyStats(gameData.equipped);
-  const w = canvas.width;
-  const h = canvas.height;
-
-  ctx.clearRect(0, 0, w, h);
-
-  const groundY = h - 18;
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(20, groundY);
-  ctx.lineTo(w - 20, groundY);
-  ctx.stroke();
-
-  const cx = w * 0.42;
-
-  const bitH = 26;
-  const bitTopY = groundY - bitH;
-  const bitHex = '#' + (stats.bit.color || 0x38bdf8).toString(16).padStart(6, '0');
-  ctx.fillStyle = bitHex;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.4;
-
-  if (stats.bit.tipType === 'needle') {
-    ctx.beginPath();
-    ctx.moveTo(cx, groundY);
-    ctx.lineTo(cx - 12, bitTopY + 8);
-    ctx.lineTo(cx + 12, bitTopY + 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillRect(cx - 14, bitTopY, 28, 9);
-  } else if (stats.bit.tipType === 'ball') {
-    ctx.beginPath();
-    ctx.arc(cx, groundY - 7, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillRect(cx - 12, bitTopY, 24, 14);
-  } else if (stats.bit.tipType === 'taper') {
-    ctx.beginPath();
-    ctx.moveTo(cx - 9, groundY);
-    ctx.lineTo(cx + 9, groundY);
-    ctx.lineTo(cx + 15, bitTopY);
-    ctx.lineTo(cx - 15, bitTopY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else {
-    const bw = stats.bit.tipType === 'rush' ? 14 : 22;
-    ctx.fillRect(cx - bw / 2, bitTopY, bw, bitH);
-    ctx.strokeRect(cx - bw / 2, bitTopY, bw, bitH);
-  }
-
-  const ratH = Math.round(14 + (stats.ratchet.height || 0.2) * 45);
-  const ratW = Math.round(56 + (stats.ratchet.radius || 0.56) * 26);
-  const ratTopY = bitTopY - ratH;
-  const ratHex = '#' + (stats.ratchet.color || 0x64748b).toString(16).padStart(6, '0');
-  ctx.fillStyle = ratHex;
-  ctx.fillRect(cx - ratW / 2, ratTopY, ratW, ratH);
-  ctx.strokeRect(cx - ratW / 2, ratTopY, ratW, ratH);
-
-  ctx.fillRect(cx - ratW / 2 - 8, ratTopY + 2, 8, ratH - 4);
-  ctx.fillRect(cx + ratW / 2, ratTopY + 2, 8, ratH - 4);
-
-  const bldH = 16;
-  const bldW = 112;
-  const bldTopY = ratTopY - bldH;
-  const bldHex = '#' + (stats.blade.color || 0x0ea5e9).toString(16).padStart(6, '0');
-  const accHex = '#' + (stats.blade.accent || 0x7dd3fc).toString(16).padStart(6, '0');
-
-  ctx.fillStyle = accHex;
-  ctx.fillRect(cx - bldW / 2 - 10, bldTopY + 3, bldW + 20, 9);
-  ctx.strokeRect(cx - bldW / 2 - 10, bldTopY + 3, bldW + 20, 9);
-
-  ctx.fillStyle = bldHex;
-  ctx.fillRect(cx - bldW / 2, bldTopY, bldW, bldH);
-  ctx.strokeRect(cx - bldW / 2, bldTopY, bldW, bldH);
-
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(cx - 18, bldTopY - 4, 36, 6);
-  ctx.strokeRect(cx - 18, bldTopY - 4, 36, 6);
-
-  const lx = w - 170;
-  ctx.font = 'bold 11px "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif';
-  ctx.textAlign = 'left';
-
-  ctx.fillStyle = accHex;
-  ctx.fillText(`▲ ブレード: ${stats.blade.name}`, lx, 24);
-
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(`■ ラチェット: ${stats.ratchet.name.split(' ')[0]}`, lx, 44);
-
-  ctx.fillStyle = bitHex;
-  ctx.fillText(`▼ ビット: ${stats.bit.name.split(' ')[0]}`, lx, 64);
-
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillText(`🚀 L: ${stats.launcher.name.slice(0, 12)}`, lx, 84);
-
-  ctx.fillStyle = gameData.spinDir === 'right' ? '#00e5ff' : '#f9a8d4';
-  ctx.fillText(`回転: ${gameData.spinDir === 'right' ? '↻ 右回転' : '↺ 左回転'}`, lx, 102);
-
-  document.getElementById('sideview-summary').textContent = stats.name;
-}
-
-function renderHomeScreen() {
-  updateHeaderUI();
-  updateSpinButtonsUI();
-  const stats = calcBeyStats(gameData.equipped);
-  const spinLabel = gameData.spinDir === 'right' ? '↻ 右回転' : '↺ 左回転';
-
-  document.getElementById('home-bey-name').textContent = stats.name;
-
-  document.getElementById('home-equipped-pills').innerHTML = `
-    <span class="spec-pill">🌀 <b>${spinLabel}</b></span>
-    <span class="spec-pill">⚔️ B: <b>${stats.blade.name}</b></span>
-    <span class="spec-pill">🔩 R: <b>${stats.ratchet.name}</b></span>
-    <span class="spec-pill">🎯 T: <b>${stats.bit.name}</b></span>
-    <span class="spec-pill">🚀 L: <b>${stats.launcher.name}</b></span>
-  `;
-
-  document.getElementById('home-stat-inline').innerHTML = `
-    <span style="color:#ff6e40;">攻 ${stats.atk}</span>
-    <span style="color:#448aff;">防 ${stats.def}</span>
-    <span style="color:#00e676;">耐久 ${stats.sta}</span>
-    <span style="color:#ffd740;">バースト耐性 ${stats.burstRes}</span>
-  `;
-
-  if (typeof rebuildPreviewBey === 'function') {
-    rebuildPreviewBey();
-  }
-}
-
-function openScreen(name) {
-  SoundEngine.playTone(540, 720, 0.08, 'triangle', 0.08);
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(`screen-${name}`).classList.add('active');
-
-  if (name === 'home') {
-    battleState.mode = 'preview';
-    renderHomeScreen();
-  } else if (name === 'custom') {
-    updateSpinButtonsUI();
-    renderCustomGrid();
-    drawSideView();
-  } else if (name === 'hangar') {
-    renderHangarGrid();
-  } else if (name === 'shop') {
-    renderShopGrid();
-  } else if (name === 'index') {
-    renderIndexGrid();
-  } else if (name === 'account') {
-    renderAccountScreen();
-  }
-}
-
-function formatLauncherInfo(l) {
-  const spdPct = Math.round((l.launchSpeedMult || 1) * 100);
-  const spinPct = Math.round((l.spinPowerMult || 1) * 100);
-  const critPct = Math.round((l.critBonus || 0) * 100);
-  const stabPct = Math.round((l.stabilityBonus || 0) * 100);
-  return `
-    <p class="item-stats-mini" style="margin-top:6px;">${l.desc || ''}</p>
-    <div class="item-stats-mini" style="margin-top:6px; color:#bae6fd;">
-      初速: ${spdPct}% / 回転力: ${spinPct}%<br>
-      安定: ${stabPct >= 0 ? '+' : ''}${stabPct}% / クリ: +${critPct}%
-    </div>
-  `;
-}
-
-function renderStatBars(part) {
-  const pct = (val, max = 28) => Math.max(8, Math.min(100, Math.round((val / max) * 100)));
-  return `
-    <div class="stat-bars">
-      <div class="stat-row">
-        <span style="color:#ff6e40;">攻撃</span>
-        <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${pct(part.atk)}%; background:#ff6e40;"></div></div>
-        <b>${part.atk}</b>
-      </div>
-      <div class="stat-row">
-        <span style="color:#448aff;">防御</span>
-        <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${pct(part.def)}%; background:#448aff;"></div></div>
-        <b>${part.def}</b>
-      </div>
-      <div class="stat-row">
-        <span style="color:#00e676;">耐久</span>
-        <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${pct(part.sta)}%; background:#00e676;"></div></div>
-        <b>${part.sta}</b>
-      </div>
-      <div class="stat-row">
-        <span style="color:#ffd740;">耐性</span>
-        <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${pct(part.burstRes)}%; background:#ffd740;"></div></div>
-        <b>${part.burstRes}</b>
-      </div>
-    </div>
-  `;
-}
-
-/* =========================================================================
-   4. カスタマイズ画面（所持しているパーツのみ表示）
-   ========================================================================= */
-function switchCustomTab(cat, btnEl) {
-  currentCustomTab = cat;
-  document.querySelectorAll('#screen-custom .tab-btn').forEach(b => b.classList.remove('active'));
-  btnEl.classList.add('active');
-  renderCustomGrid();
-}
-
-function renderCustomGrid() {
-  const grid = document.getElementById('custom-items-grid');
-  grid.innerHTML = '';
-
-  const ownedIds = gameData.owned[currentCustomTab] || [];
-  const ownedParts = (PARTS_DB[currentCustomTab] || []).filter(part => ownedIds.includes(part.id));
-
-  ownedParts.forEach(part => {
-    const isEq = gameData.equipped[currentCustomTab] === part.id;
-
-    const infoHtml = currentCustomTab === 'launcher'
-      ? formatLauncherInfo(part)
-      : `<div class="item-stats-mini" style="margin-top:6px;">
-          攻撃: +${part.atk} / 防御: +${part.def}<br>
-          スタミナ: +${part.sta} / 耐性: +${part.burstRes}
-        </div>`;
-
-    const card = document.createElement('div');
-    card.className = `item-card ${isEq ? 'equipped' : ''}`;
-    card.innerHTML = `
-      <div>
-        <span class="rarity rarity-${part.rarity}">${currentCustomTab === 'launcher' ? `LAUNCHER · ${part.rarity}` : part.rarity}</span>
-        <h3 style="margin-top:8px;">${part.name}</h3>
-        ${infoHtml}
-      </div>
-      ${
-        isEq
-          ? `<button class="btn btn-custom" style="padding:10px; font-size:0.9rem;" disabled>✅ 装備中</button>`
-          : `<button class="btn btn-battle" style="padding:10px; font-size:0.9rem;" onclick="equipPart('${currentCustomTab}', '${part.id}')">装備する</button>`
-      }
-    `;
-    grid.appendChild(card);
-  });
-}
-
-function equipPart(cat, id) {
-  SoundEngine.playTone(620, 880, 0.1, 'triangle', 0.1);
-  gameData.equipped[cat] = id;
-  saveGameData();
-  renderCustomGrid();
-  drawSideView();
-  if (cat !== 'launcher') {
-    rebuildPreviewBey();
-  }
-}
-
-/* =========================================================================
-   5. ベイ倉庫（プリセット8枠保存＆読み込み）
-   ========================================================================= */
-function renderHangarGrid() {
-  const grid = document.getElementById('hangar-presets-grid');
-  grid.innerHTML = '';
-
-  const nowStats = calcBeyStats(gameData.equipped);
-  const nowSpin = gameData.spinDir === 'right' ? '↻ 右回転' : '↺ 左回転';
-  document.getElementById('hangar-now-name').textContent = nowStats.name;
-  document.getElementById('hangar-now-detail').textContent =
-    `(${nowSpin} / L:${nowStats.launcher.name} / 攻${nowStats.atk} 防${nowStats.def} 耐${nowStats.sta})`;
-
-  const savedCount = gameData.presets.filter(Boolean).length;
-  document.getElementById('hangar-slot-summary').textContent = `保存済み: ${savedCount} / ${MAX_PRESETS} 枠`;
-
-  for (let i = 0; i < MAX_PRESETS; i++) {
-    const preset = gameData.presets[i];
-    const card = document.createElement('div');
-
-    if (!preset) {
-      card.className = 'preset-card empty-slot';
-      card.innerHTML = `
-        <div>
-          <div class="preset-slot-tag">SLOT ${i + 1} / ${MAX_PRESETS}</div>
-          <h3 style="margin-top:8px; color:#94a3b8;">空きスロット</h3>
-          <p class="item-stats-mini" style="margin-top:6px;">
-            今のベイの構成と回転方向をこの枠に保存できるで！
-          </p>
-        </div>
-        <button class="btn btn-hangar" style="padding:10px; font-size:0.88rem;" onclick="savePresetToSlot(${i})">
-          💾 今のベイを保存
-        </button>
-      `;
-    } else {
-      const pStats = calcBeyStats(preset.equipped);
-      const pSpin = preset.spinDir === 'left' ? '↺ 左回転' : '↻ 右回転';
-      card.className = 'preset-card';
-      card.innerHTML = `
-        <div>
-          <div class="preset-slot-tag">SLOT ${i + 1} / ${MAX_PRESETS} · <b>${pSpin}</b></div>
-          <div class="preset-title-row">
-            <div class="preset-name">${escapeHtml(preset.customName || pStats.name)}</div>
-            <div style="display:flex; gap:4px;">
-              <button class="preset-mini-btn" onclick="renamePresetSlot(${i})" title="名前を変更">名前</button>
-              <button class="preset-mini-btn danger" onclick="deletePresetSlot(${i})" title="削除">削除</button>
-            </div>
-          </div>
-          <div class="preset-parts-list">
-            <div>⚔️ B: <b>${pStats.blade.name}</b></div>
-            <div>🔩 R: <b>${pStats.ratchet.name}</b></div>
-            <div>🎯 T: <b>${pStats.bit.name}</b></div>
-            <div>🚀 L: <b>${pStats.launcher.name}</b></div>
-            <div style="margin-top:4px; color:#fbbf24; font-weight:bold;">
-              攻${pStats.atk} / 防${pStats.def} / 耐久${pStats.sta} / 耐性${pStats.burstRes}
-            </div>
-          </div>
-        </div>
-        <div class="preset-actions">
-          <button class="btn btn-battle" style="padding:9px; font-size:0.86rem;" onclick="loadPresetFromSlot(${i})">
-            📥 読み込む
-          </button>
-          <button class="btn btn-custom" style="padding:9px; font-size:0.86rem;" onclick="savePresetToSlot(${i})">
-            💾 上書き保存
-          </button>
-        </div>
-      `;
+      if (p.spin <= 0) return endRound(false, 1, "SPIN FINISH!! (CP +1pt)");
+      if (c.spin <= 0) return endRound(true, 1, "SPIN FINISH!! (+1pt)");
     }
 
-    grid.appendChild(card);
-  }
-}
+    function updateBattleGaugesHUD() {
+      const p = battleState.player;
+      const c = battleState.cpu;
+      if (!p || !c) return;
 
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+      document.getElementById("hud-p-spin-val").textContent = `${Math.ceil(p.spin)}%`;
+      document.getElementById("hud-p-spin-bar").style.width = `${p.spin}%`;
+      document.getElementById("hud-p-burst-val").textContent = `${Math.floor(p.burst)}%`;
+      document.getElementById("hud-p-burst-bar").style.width = `${p.burst}%`;
+      document.getElementById("hud-p-load-val").textContent = `${Math.floor(p.overload)}%`;
+      document.getElementById("hud-p-load-bar").style.width = `${p.overload}%`;
 
-function savePresetToSlot(slotIndex) {
-  if (slotIndex < 0 || slotIndex >= MAX_PRESETS) return;
-  const stats = calcBeyStats(gameData.equipped);
-  const existing = gameData.presets[slotIndex];
-  const defaultTitle = existing && existing.customName ? existing.customName : stats.name;
-
-  SoundEngine.playTone(620, 940, 0.12, 'triangle', 0.11);
-  gameData.presets[slotIndex] = {
-    customName: defaultTitle,
-    equipped: {
-      blade: gameData.equipped.blade,
-      ratchet: gameData.equipped.ratchet,
-      bit: gameData.equipped.bit,
-      launcher: gameData.equipped.launcher
-    },
-    spinDir: gameData.spinDir,
-    savedAt: Date.now()
-  };
-  saveGameData();
-  renderHangarGrid();
-  showBattleBanner(`📦 SLOT ${slotIndex + 1} に保存したで！`);
-}
-
-function saveCurrentToFirstEmptySlot() {
-  const emptyIdx = gameData.presets.findIndex(p => !p);
-  if (emptyIdx !== -1) {
-    savePresetToSlot(emptyIdx);
-  } else {
-    alert('8枠ぜんぶ埋まっとるで！どれかの枠に「上書き保存」してな。');
-  }
-}
-
-function loadPresetFromSlot(slotIndex) {
-  const preset = gameData.presets[slotIndex];
-  if (!preset) return;
-
-  const missing = [];
-  ['blade', 'ratchet', 'bit', 'launcher'].forEach(cat => {
-    const id = preset.equipped && preset.equipped[cat];
-    if (id && !(gameData.owned[cat] || []).includes(id)) {
-      const part = getPartById(cat, id);
-      missing.push(part ? part.name : id);
+      document.getElementById("hud-c-spin-val").textContent = `${Math.ceil(c.spin)}%`;
+      document.getElementById("hud-c-spin-bar").style.width = `${c.spin}%`;
+      document.getElementById("hud-c-burst-val").textContent = `${Math.floor(c.burst)}%`;
+      document.getElementById("hud-c-burst-bar").style.width = `${c.burst}%`;
+      document.getElementById("hud-c-load-val").textContent = `${Math.floor(c.overload)}%`;
+      document.getElementById("hud-c-load-bar").style.width = `${c.overload}%`;
     }
-  });
 
-  if (missing.length > 0) {
-    alert(`このプリセットのパーツが未所持やで: ${missing.join(', ')}`);
-    return;
-  }
+    function updateScoreHUD() {
+      document.getElementById("hud-p-score-text").textContent = `${battleState.pScore} / 4 pt`;
+      document.getElementById("hud-c-score-text").textContent = `${battleState.cScore} / 4 pt`;
 
-  SoundEngine.playTone(520, 980, 0.14, 'triangle', 0.12);
-  gameData.equipped = {
-    blade: preset.equipped.blade,
-    ratchet: preset.equipped.ratchet,
-    bit: preset.equipped.bit,
-    launcher: preset.equipped.launcher
-  };
-  if (preset.spinDir === 'right' || preset.spinDir === 'left') {
-    gameData.spinDir = preset.spinDir;
-  }
-  saveGameData();
-  renderHangarGrid();
-  renderHomeScreen();
-  drawSideView();
-  showBattleBanner(`📥 SLOT ${slotIndex + 1} を読み込んだで！`);
-}
-
-function renamePresetSlot(slotIndex) {
-  const preset = gameData.presets[slotIndex];
-  if (!preset) return;
-  const currentName = preset.customName || calcBeyStats(preset.equipped).name;
-  const nextName = prompt(`SLOT ${slotIndex + 1} のプリセット名を入力してな（最大24文字）:`, currentName);
-  if (nextName === null) return;
-  const trimmed = nextName.trim().slice(0, 24);
-  preset.customName = trimmed || calcBeyStats(preset.equipped).name;
-  saveGameData();
-  renderHangarGrid();
-}
-
-function deletePresetSlot(slotIndex) {
-  if (!gameData.presets[slotIndex]) return;
-  if (!confirm(`SLOT ${slotIndex + 1} のプリセットを削除するん？`)) return;
-  gameData.presets[slotIndex] = null;
-  saveGameData();
-  renderHangarGrid();
-}
-
-/* =========================================================================
-   6. ショップ＆普通ガチャ＆インデックス（図鑑）
-   ========================================================================= */
-function switchShopTab(cat, btnEl) {
-  currentShopTab = cat;
-  document.querySelectorAll('#screen-shop .tab-btn').forEach(b => b.classList.remove('active'));
-  btnEl.classList.add('active');
-  renderShopGrid();
-}
-
-function renderShopGrid() {
-  const grid = document.getElementById('shop-items-grid');
-  grid.innerHTML = '';
-
-  const ownedIds = gameData.owned[currentShopTab] || [];
-  (PARTS_DB[currentShopTab] || []).forEach(part => {
-    const isOwned = ownedIds.includes(part.id);
-    const canBuy = gameData.bCoin >= part.price;
-
-    const infoHtml = currentShopTab === 'launcher'
-      ? formatLauncherInfo(part)
-      : `<div class="item-stats-mini" style="margin-top:6px;">
-          攻撃: +${part.atk} / 防御: +${part.def}<br>
-          スタミナ: +${part.sta} / 耐性: +${part.burstRes}
-        </div>`;
-
-    const card = document.createElement('div');
-    card.className = 'item-card';
-    card.innerHTML = `
-      <div>
-        <span class="rarity rarity-${part.rarity}">${currentShopTab === 'launcher' ? `LAUNCHER · ${part.rarity}` : part.rarity}</span>
-        <h3 style="margin-top:8px;">${part.name}</h3>
-        ${infoHtml}
-      </div>
-      ${
-        isOwned
-          ? `<button class="btn btn-locked" style="padding:10px; font-size:0.9rem;" disabled>所持済み</button>`
-          : `<button class="btn btn-shop" style="padding:10px; font-size:0.9rem;" ${canBuy ? '' : 'disabled'} onclick="buyPart('${currentShopTab}', '${part.id}', ${part.price})">
-              🪙 ${part.price} Bコインで購入
-             </button>`
+      const pDots = document.getElementById("hud-p-dots").children;
+      const cDots = document.getElementById("hud-c-dots").children;
+      for (let i = 0; i < 4; i++) {
+        pDots[i].classList.toggle("filled", i < battleState.pScore);
+        cDots[i].classList.toggle("filled", i < battleState.cScore);
       }
-    `;
-    grid.appendChild(card);
-  });
-}
+    }
 
-function buyPart(cat, id, price) {
-  if (gameData.bCoin < price || gameData.owned[cat].includes(id)) return;
-  SoundEngine.playTone(660, 1040, 0.14, 'triangle', 0.12);
-  gameData.bCoin -= price;
-  gameData.owned[cat].push(id);
-  saveGameData();
-  renderShopGrid();
-}
+    function endRound(playerWon, pts, message) {
+      battleState.roundActive = false;
+      if (pts > 0) {
+        if (playerWon) battleState.pScore = Math.min(4, battleState.pScore + pts);
+        else battleState.cScore = Math.min(4, battleState.cScore + pts);
+      }
+      updateScoreHUD();
+      showBanner(message, playerWon ? "#00e676" : "#ff2a5f");
 
-function pullNormalGacha() {
-  const cost = 500;
-  if (gameData.bCoin < cost) {
-    alert('Bコインが足りません！');
-    return;
-  }
-  SoundEngine.playShoot();
-  gameData.bCoin -= cost;
-
-  const pool = [];
-  ['blade', 'ratchet', 'bit', 'launcher'].forEach(cat => {
-    (PARTS_DB[cat] || []).forEach(p => {
-      if (p.price === 0) return;
-      const weight = p.rarity === 'SSR' ? 1 : p.rarity === 'SR' ? 3 : 6;
-      for (let i = 0; i < weight; i++) pool.push({ cat, part: p });
-    });
-  });
-
-  const picked = pool[Math.floor(Math.random() * pool.length)];
-  const alreadyOwned = gameData.owned[picked.cat].includes(picked.part.id);
-
-  let extraText = 'NEW! 新しいパーツを獲得！';
-  if (alreadyOwned) {
-    gameData.bCoin += 250;
-    extraText = '所持済みのため 250 Bコインに自動変換！';
-  } else {
-    gameData.owned[picked.cat].push(picked.part.id);
-  }
-
-  saveGameData();
-
-  const catNames = { blade: 'ブレード', ratchet: 'ラチェット', bit: 'ビット', launcher: 'ランチャー' };
-  const rarEl = document.getElementById('gacha-res-rarity');
-  rarEl.className = `rarity rarity-${picked.part.rarity}`;
-  rarEl.textContent = picked.part.rarity;
-  document.getElementById('gacha-res-name').textContent = picked.part.name;
-  document.getElementById('gacha-res-type').textContent = `カテゴリー: ${catNames[picked.cat]}`;
-  document.getElementById('gacha-res-extra').textContent = extraText;
-  document.getElementById('gacha-result-modal').classList.add('show');
-}
-
-function closeGachaModal() {
-  document.getElementById('gacha-result-modal').classList.remove('show');
-}
-
-function switchIndexTab(cat, btnEl) {
-  currentIndexTab = cat;
-  document.querySelectorAll('#screen-index .tab-btn').forEach(b => b.classList.remove('active'));
-  btnEl.classList.add('active');
-  renderIndexGrid();
-}
-
-function renderIndexGrid() {
-  const grid = document.getElementById('index-items-grid');
-  grid.innerHTML = '';
-
-  const allCats = ['blade', 'ratchet', 'bit', 'launcher'];
-  let totalAll = 0;
-  let totalOwned = 0;
-  allCats.forEach(c => {
-    const list = PARTS_DB[c] || [];
-    totalAll += list.length;
-    totalOwned += list.filter(item => (gameData.owned[c] || []).includes(item.id)).length;
-  });
-  document.getElementById('index-collection-summary').textContent = `全体収集率: ${totalOwned} / ${totalAll}`;
-
-  const list = PARTS_DB[currentIndexTab] || [];
-  const ownedIds = gameData.owned[currentIndexTab] || [];
-
-  list.forEach(part => {
-    const isOwned = ownedIds.includes(part.id);
-    const typeLabel = TYPE_LABELS[part.type] || part.type;
-    const priceLabel = part.price > 0 ? `🪙 ${part.price} Bコイン` : '初期装備 / 0 Bコイン';
-
-    const detailHtml = currentIndexTab === 'launcher'
-      ? `
-        ${formatLauncherInfo(part)}
-        <div class="item-stats-mini" style="margin-top:6px; color:#fbbf24;">価格目安: ${priceLabel}</div>
-      `
-      : `
-        ${renderStatBars(part)}
-        <div class="item-stats-mini" style="margin-top:8px;">
-          重量: ${part.weight ?? '-'} / バランス: ${part.balance ?? '-'}<br>
-          <span style="color:#fbbf24;">価格目安: ${priceLabel}</span>
-        </div>
-      `;
-
-    const card = document.createElement('div');
-    card.className = `item-card ${isOwned ? '' : 'unowned-index'}`;
-    card.innerHTML = `
-      <div>
-        <div class="card-top-badges">
-          <span class="rarity rarity-${part.rarity}">${currentIndexTab === 'launcher' ? `LAUNCHER · ${part.rarity}` : part.rarity}</span>
-          <span class="own-badge ${isOwned ? 'yes' : 'no'}">${isOwned ? '✔ 所持済み' : '🔒 未所持'}</span>
-        </div>
-        <span class="type-tag">${typeLabel}</span>
-        <h3 style="margin-top:8px;">${part.name}</h3>
-        ${detailHtml}
-      </div>
-      <div style="display:flex; gap:8px; margin-top:4px;">
-        ${
-          isOwned
-            ? `<button class="btn btn-custom" style="width:100%; padding:8px; font-size:0.82rem;" onclick="jumpToCustomPart('${currentIndexTab}', '${part.id}')">組み立てで使う</button>`
-            : `<button class="btn btn-shop" style="width:100%; padding:8px; font-size:0.82rem;" onclick="jumpToShopTab('${currentIndexTab}')">ショップへ行く</button>`
+      setTimeout(() => {
+        if (!battleState.active) return;
+        if (battleState.pScore >= 4 || battleState.cScore >= 4) {
+          finishMatch(battleState.pScore >= 4);
+        } else {
+          battleState.round += 1;
+          prepareRoundShoot();
         }
-      </div>
-    `;
-    grid.appendChild(card);
-  });
-}
-
-function jumpToCustomPart(cat, id) {
-  if ((gameData.owned[cat] || []).includes(id)) {
-    gameData.equipped[cat] = id;
-    saveGameData();
-  }
-  currentCustomTab = cat;
-  openScreen('custom');
-  document.querySelectorAll('#screen-custom .tab-btn').forEach((b, idx) => {
-    const order = ['blade', 'ratchet', 'bit', 'launcher'];
-    b.classList.toggle('active', order[idx] === cat);
-  });
-  renderCustomGrid();
-  drawSideView();
-}
-
-function jumpToShopTab(cat) {
-  currentShopTab = cat;
-  openScreen('shop');
-  document.querySelectorAll('#screen-shop .tab-btn').forEach((b, idx) => {
-    const order = ['blade', 'ratchet', 'bit', 'launcher'];
-    b.classList.toggle('active', order[idx] === cat);
-  });
-  renderShopGrid();
-}
-
-/* =========================================================================
-   7. Three.js ワイドスタジアム＆リアル造形ベイ
-   ========================================================================= */
-let scene, camera, renderer;
-let stadiumGroup, gearRingMesh;
-let previewBeyGroup = null;
-let playerBeyObj = null;
-let cpuBeyObj = null;
-let burstFragments = [];
-let sparkParticles = [];
-let cameraMode = 0;
-
-const STADIUM_MAX_R = 6.9;
-
-const POCKET_ZONES = {
-  xtreme: { x: 0, z: 6.75, w: 3.1, h: 0.36, d: 1.55, rotY: 0 },
-  leftOver: { x: -3.55, z: 5.95, w: 2.55, h: 0.36, d: 1.55, rotY: -0.45 },
-  rightOver: { x: 3.55, z: 5.95, w: 2.55, h: 0.36, d: 1.55, rotY: 0.45 }
-};
-
-function initThreeJS() {
-  const container = document.getElementById('canvas-container');
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x060a13);
-  scene.fog = new THREE.FogExp2(0x060a13, 0.013);
-
-  camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
-  camera.position.set(0, 9.8, 12.6);
-  camera.lookAt(0, 0.4, 0);
-
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
-  container.appendChild(renderer.domElement);
-
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
-  scene.add(ambientLight);
-
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-  keyLight.position.set(8, 18, 12);
-  keyLight.castShadow = true;
-  scene.add(keyLight);
-
-  const rimLight = new THREE.PointLight(0x00e5ff, 1.25, 28);
-  rimLight.position.set(-8, 7, -7);
-  scene.add(rimLight);
-
-  const warmLight = new THREE.PointLight(0xffb74d, 1.1, 28);
-  warmLight.position.set(8, 6, 7);
-  scene.add(warmLight);
-
-  buildXtremeStadium();
-  rebuildPreviewBey();
-
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-}
-
-function getBowlHeight(r) {
-  const norm = Math.min(1, r / STADIUM_MAX_R);
-  let y = -0.64 + Math.pow(norm, 1.35) * 1.32;
-
-  const grooveDist = Math.abs(r - 1.35);
-  if (grooveDist < 0.55) {
-    const grooveFactor = Math.cos((grooveDist / 0.55) * (Math.PI / 2));
-    y -= grooveFactor * grooveFactor * 0.26;
-  }
-  return y;
-}
-
-function buildXtremeStadium() {
-  stadiumGroup = new THREE.Group();
-
-  const octagonOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(9.2, 9.5, 1.95, 8, 1, true),
-    new THREE.MeshStandardMaterial({
-      color: 0xb0bec5,
-      transparent: true,
-      opacity: 0.34,
-      side: THREE.DoubleSide,
-      metalness: 0.35,
-      roughness: 0.12
-    })
-  );
-  octagonOuter.rotation.y = Math.PI / 8;
-  octagonOuter.position.y = 0.92;
-  stadiumGroup.add(octagonOuter);
-
-  const topRim = new THREE.Mesh(
-    new THREE.CylinderGeometry(9.25, 9.25, 0.12, 8, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x90a4ae, metalness: 0.75, roughness: 0.2, side: THREE.DoubleSide })
-  );
-  topRim.rotation.y = Math.PI / 8;
-  topRim.position.y = 1.88;
-  stadiumGroup.add(topRim);
-
-  const baseFrame = new THREE.Mesh(
-    new THREE.CylinderGeometry(9.5, 9.7, 0.32, 8),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 })
-  );
-  baseFrame.rotation.y = Math.PI / 8;
-  baseFrame.position.y = -0.82;
-  stadiumGroup.add(baseFrame);
-
-  const bowlGeo = new THREE.CylinderGeometry(STADIUM_MAX_R + 0.15, 1.2, 1.25, 96, 32, false);
-  const posAttr = bowlGeo.attributes.position;
-  for (let i = 0; i < posAttr.count; i++) {
-    const vx = posAttr.getX(i);
-    const vy = posAttr.getY(i);
-    const vz = posAttr.getZ(i);
-    const rad = Math.hypot(vx, vz);
-    const bowlY = getBowlHeight(rad);
-    posAttr.setY(i, vy * 0.08 + bowlY);
-  }
-  bowlGeo.computeVertexNormals();
-
-  const floorMesh = new THREE.Mesh(
-    bowlGeo,
-    new THREE.MeshStandardMaterial({
-      color: 0xeef2f6,
-      metalness: 0.12,
-      roughness: 0.28
-    })
-  );
-  floorMesh.receiveShadow = true;
-  stadiumGroup.add(floorMesh);
-
-  [0.82, 1.88].forEach((ringR, idx) => {
-    const pts = [];
-    for (let i = 0; i <= 72; i++) {
-      const a = (i / 72) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * ringR, getBowlHeight(ringR) + 0.02, Math.sin(a) * ringR));
-    }
-    const curve = new THREE.CatmullRomCurve3(pts, true);
-    const ringMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 72, idx === 1 ? 0.05 : 0.04, 8, true),
-      new THREE.MeshStandardMaterial({
-        color: idx === 1 ? 0x64748b : 0x94a3b8,
-        metalness: 0.65,
-        roughness: 0.25
-      })
-    );
-    stadiumGroup.add(ringMesh);
-  });
-
-  const wallArc = new THREE.Mesh(
-    new THREE.CylinderGeometry(STADIUM_MAX_R + 0.22, STADIUM_MAX_R + 0.12, 1.25, 72, 1, true, Math.PI * 0.22, Math.PI * 1.56),
-    new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      transparent: true,
-      opacity: 0.52,
-      side: THREE.DoubleSide,
-      metalness: 0.2,
-      roughness: 0.2
-    })
-  );
-  wallArc.position.y = 1.05;
-  stadiumGroup.add(wallArc);
-
-  const gearGroup = new THREE.Group();
-  const gearMat = new THREE.MeshStandardMaterial({
-    color: 0x00c853,
-    emissive: 0x009624,
-    emissiveIntensity: 0.45,
-    metalness: 0.3,
-    roughness: 0.22
-  });
-
-  const gearPts = [];
-  const segs = 108;
-  for (let i = 0; i <= segs; i++) {
-    const t = (i / segs) * Math.PI * 2;
-    const ang = t - Math.PI / 2;
-    let r = 5.65;
-
-    const diffTop = Math.atan2(Math.sin(ang), Math.cos(ang));
-    if (Math.abs(diffTop) < 0.26) {
-      const vFactor = 1.0 - Math.abs(diffTop) / 0.26;
-      r = 5.65 - vFactor * 1.45;
+      }, 1500);
     }
 
-    const x = Math.sin(ang) * r;
-    const z = -Math.cos(ang) * r;
-    const y = getBowlHeight(r) + 0.15;
-    gearPts.push(new THREE.Vector3(x, y, z));
-  }
+    function finishMatch(isVictory) {
+      battleState.active = false;
+      battleState.roundActive = false;
+      clearRoundEntities();
 
-  const gearCurve = new THREE.CatmullRomCurve3(gearPts, true);
-  const gearTube = new THREE.Mesh(new THREE.TubeGeometry(gearCurve, 140, 0.16, 12, true), gearMat);
-  gearGroup.add(gearTube);
+      const coinReward = isVictory ? 350 + saveData.rank * 30 : 80;
+      const diaReward = isVictory && Math.random() < 0.35 ? 1 : 0;
 
-  const toothGeo = new THREE.BoxGeometry(0.16, 0.22, 0.2);
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0x69f0ae, emissive: 0x00c853, emissiveIntensity: 0.35, metalness: 0.4, roughness: 0.2 });
-  for (let i = 0; i < 64; i++) {
-    const pt = gearCurve.getPointAt(i / 64);
-    const tooth = new THREE.Mesh(toothGeo, toothMat);
-    tooth.position.copy(pt);
-    tooth.position.y += 0.05;
-    gearGroup.add(tooth);
-  }
-
-  gearRingMesh = gearGroup;
-  stadiumGroup.add(gearGroup);
-
-  const xtremeZoneMat = new THREE.MeshStandardMaterial({
-    color: 0xff1744,
-    emissive: 0xd50000,
-    emissiveIntensity: 0.65,
-    roughness: 0.2
-  });
-  const xz = POCKET_ZONES.xtreme;
-  const xtremePocket = new THREE.Mesh(new THREE.BoxGeometry(xz.w, xz.h, xz.d), xtremeZoneMat);
-  xtremePocket.position.set(xz.x, getBowlHeight(Math.hypot(xz.x, xz.z)) + 0.22, xz.z);
-  xtremePocket.rotation.y = xz.rotY;
-  stadiumGroup.add(xtremePocket);
-
-  const overZoneMat = new THREE.MeshStandardMaterial({
-    color: 0xffe500,
-    emissive: 0xffab00,
-    emissiveIntensity: 0.6,
-    roughness: 0.2
-  });
-  const lz = POCKET_ZONES.leftOver;
-  const leftOverPocket = new THREE.Mesh(new THREE.BoxGeometry(lz.w, lz.h, lz.d), overZoneMat);
-  leftOverPocket.position.set(lz.x, getBowlHeight(Math.hypot(lz.x, lz.z)) + 0.22, lz.z);
-  leftOverPocket.rotation.y = lz.rotY;
-  stadiumGroup.add(leftOverPocket);
-
-  const rz = POCKET_ZONES.rightOver;
-  const rightOverPocket = new THREE.Mesh(new THREE.BoxGeometry(rz.w, rz.h, rz.d), overZoneMat);
-  rightOverPocket.position.set(rz.x, getBowlHeight(Math.hypot(rz.x, rz.z)) + 0.22, rz.z);
-  rightOverPocket.rotation.y = rz.rotY;
-  stadiumGroup.add(rightOverPocket);
-
-  scene.add(stadiumGroup);
-}
-
-function createBeyMesh(stats, overrideRed = false) {
-  const root = new THREE.Group();
-  const bit = stats.bit;
-  const rat = stats.ratchet;
-  const bld = stats.blade;
-
-  const bladeMainCol = overrideRed ? 0xdc2626 : bld.color;
-  const bladeAccCol = overrideRed ? 0xfca5a5 : bld.accent;
-  const ratCol = overrideRed ? 0x7f1d1d : rat.color;
-  const bitCol = overrideRed ? 0xef4444 : bit.color;
-
-  const bitGroup = new THREE.Group();
-  const bitMat = new THREE.MeshStandardMaterial({ color: bitCol, metalness: 0.55, roughness: 0.2 });
-
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.27, 0.18, 24), bitMat);
-  collar.position.y = 0.34;
-  bitGroup.add(collar);
-
-  const ribRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 24), bitMat);
-  ribRing.rotation.x = Math.PI / 2;
-  ribRing.position.y = 0.32;
-  bitGroup.add(ribRing);
-
-  if (bit.tipType === 'flat') {
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.28, 24), bitMat);
-    tip.position.y = 0.14;
-    bitGroup.add(tip);
-  } else if (bit.tipType === 'taper') {
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.14, 0.28, 24), bitMat);
-    tip.position.y = 0.14;
-    bitGroup.add(tip);
-  } else if (bit.tipType === 'needle') {
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 20), bitMat);
-    tip.rotation.x = Math.PI;
-    tip.position.y = 0.17;
-    bitGroup.add(tip);
-  } else if (bit.tipType === 'ball') {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.2, 16), bitMat);
-    stem.position.y = 0.2;
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), bitMat);
-    ball.position.y = 0.14;
-    bitGroup.add(stem, ball);
-  } else if (bit.tipType === 'rush') {
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 20), bitMat);
-    tip.position.y = 0.15;
-    bitGroup.add(tip);
-  } else if (bit.tipType === 'gear_flat') {
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.28, 12), bitMat);
-    tip.position.y = 0.14;
-    bitGroup.add(tip);
-  }
-  root.add(bitGroup);
-
-  const rGroup = new THREE.Group();
-  const rY = 0.42 + rat.height / 2;
-  rGroup.position.y = rY;
-
-  const rMat = new THREE.MeshStandardMaterial({ color: ratCol, metalness: 0.68, roughness: 0.24 });
-  const rCore = new THREE.Mesh(new THREE.CylinderGeometry(rat.radius * 0.88, rat.radius * 0.76, rat.height, 28), rMat);
-  rGroup.add(rCore);
-
-  const lugCount = Math.min(rat.lugs, 9);
-  const lugGeo = new THREE.BoxGeometry(lugCount >= 8 ? 0.15 : 0.25, rat.height * 0.96, lugCount >= 8 ? 0.15 : 0.25);
-  for (let i = 0; i < lugCount; i++) {
-    const ang = (i / lugCount) * Math.PI * 2;
-    const lug = new THREE.Mesh(lugGeo, rMat);
-    lug.position.set(Math.cos(ang) * (rat.radius * 0.94), 0, Math.sin(ang) * (rat.radius * 0.94));
-    lug.rotation.y = -ang;
-    rGroup.add(lug);
-  }
-  root.add(rGroup);
-
-  const bladeGroup = new THREE.Group();
-  bladeGroup.position.y = 0.42 + rat.height + 0.16;
-
-  const metalMat = new THREE.MeshStandardMaterial({
-    color: bladeMainCol,
-    metalness: 0.88,
-    roughness: 0.15
-  });
-
-  const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    metalness: 0.94,
-    roughness: 0.12
-  });
-
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: bladeAccCol,
-    emissive: bladeMainCol,
-    emissiveIntensity: 0.28,
-    metalness: 0.78,
-    roughness: 0.18
-  });
-
-  const lowerDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.64, 0.14, 36), chromeMat);
-  lowerDisc.position.y = -0.06;
-  bladeGroup.add(lowerDisc);
-
-  const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.76, 0.18, 36), metalMat);
-  baseDisc.position.y = 0.05;
-  baseDisc.castShadow = true;
-  bladeGroup.add(baseDisc);
-
-  if (bld.bladeStyle === 'twin_slash') {
-    for (let i = 0; i < 2; i++) {
-      const a = i * Math.PI;
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.38), metalMat);
-      wing.position.set(Math.cos(a) * 0.78, 0.08, Math.sin(a) * 0.78);
-      wing.rotation.y = -a + 0.55;
-      wing.rotation.z = 0.08;
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.12), chromeMat);
-      edge.position.set(Math.cos(a) * 0.85, 0.18, Math.sin(a) * 0.85);
-      edge.rotation.y = -a + 0.55;
-      bladeGroup.add(wing, edge);
-    }
-  } else if (bld.bladeStyle === 'fang_4') {
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.82, 5), accentMat);
-      fang.rotation.z = -Math.PI / 2;
-      fang.rotation.y = -a + 0.4;
-      fang.position.set(Math.cos(a) * 0.96, 0.07, Math.sin(a) * 0.96);
-      bladeGroup.add(fang);
-    }
-  } else if (bld.bladeStyle === 'shield_wall') {
-    const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.17, 14, 40), metalMat);
-    shieldRing.rotation.x = Math.PI / 2;
-    shieldRing.position.y = 0.06;
-    const innerTrim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.06, 10, 36), chromeMat);
-    innerTrim.rotation.x = Math.PI / 2;
-    innerTrim.position.y = 0.14;
-    bladeGroup.add(shieldRing, innerTrim);
-  } else if (bld.bladeStyle === 'aero_ring') {
-    const outerAero = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.12, 16, 48), accentMat);
-    outerAero.rotation.x = Math.PI / 2;
-    outerAero.position.y = 0.08;
-    const fin = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.07, 12, 40), chromeMat);
-    fin.rotation.x = Math.PI / 2;
-    fin.position.y = 0.15;
-    bladeGroup.add(outerAero, fin);
-  } else if (bld.bladeStyle === 'scythe_ring') {
-    const scytheOuter = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.15, 14, 40), chromeMat);
-    scytheOuter.rotation.x = Math.PI / 2;
-    scytheOuter.position.y = 0.06;
-    bladeGroup.add(scytheOuter);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.26), metalMat);
-      hook.position.set(Math.cos(a) * 0.94, 0.1, Math.sin(a) * 0.94);
-      hook.rotation.y = -a + 0.8;
-      bladeGroup.add(hook);
-    }
-  } else if (bld.bladeStyle === 'brave_3') {
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2;
-      const slash = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.4), metalMat);
-      slash.position.set(Math.cos(a) * 0.84, 0.08, Math.sin(a) * 0.84);
-      slash.rotation.y = -a + 0.65;
-      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.16), chromeMat);
-      crest.position.set(Math.cos(a) * 0.88, 0.2, Math.sin(a) * 0.88);
-      crest.rotation.y = -a + 0.65;
-      bladeGroup.add(slash, crest);
-    }
-  } else if (bld.bladeStyle === 'dragon_6') {
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const claw = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.24, 0.32), accentMat);
-      claw.position.set(Math.cos(a) * 0.92, 0.08, Math.sin(a) * 0.92);
-      claw.rotation.y = -a + 0.5;
-      bladeGroup.add(claw);
-    }
-  }
-
-  const coreBezel = new THREE.Mesh(
-    new THREE.TorusGeometry(0.38, 0.05, 12, 28),
-    chromeMat
-  );
-  coreBezel.rotation.x = Math.PI / 2;
-  coreBezel.position.y = 0.15;
-  bladeGroup.add(coreBezel);
-
-  const centerCap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 0.35, 0.24, 28),
-    new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      emissive: overrideRed ? 0xff1744 : 0x00e676,
-      emissiveIntensity: 0.45,
-      metalness: 0.75,
-      roughness: 0.2
-    })
-  );
-  centerCap.position.y = 0.09;
-  bladeGroup.add(centerCap);
-
-  root.add(bladeGroup);
-  return root;
-}
-
-function rebuildPreviewBey() {
-  if (previewBeyGroup) {
-    scene.remove(previewBeyGroup);
-  }
-  const stats = calcBeyStats(gameData.equipped);
-  previewBeyGroup = createBeyMesh(stats, false);
-  previewBeyGroup.scale.set(1.3, 1.3, 1.3);
-  previewBeyGroup.position.set(0, 0.25, 0.5);
-  scene.add(previewBeyGroup);
-}
-
-function spawnSparks(pos, colorHex = 0xffd740, count = 8) {
-  if (!gameData.effectsOn) return;
-  for (let i = 0; i < count; i++) {
-    const sp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 6, 6),
-      new THREE.MeshBasicMaterial({ color: colorHex })
-    );
-    sp.position.copy(pos);
-    sp.position.y += 0.5;
-    scene.add(sp);
-    const ang = Math.random() * Math.PI * 2;
-    const spd = 4.5 + Math.random() * 7.5;
-    sparkParticles.push({
-      mesh: sp,
-      vel: new THREE.Vector3(Math.cos(ang) * spd, 3.5 + Math.random() * 5, Math.sin(ang) * spd),
-      life: 0.42
-    });
-  }
-}
-
-function clearSparks() {
-  sparkParticles.forEach(s => scene.remove(s.mesh));
-  sparkParticles = [];
-}
-
-/* =========================================================================
-   8. シュートタイミング
-   ========================================================================= */
-let shootState = {
-  active: false,
-  locked: false,
-  power: 0.5,
-  startTime: 0,
-  rafId: null,
-  timer1: null
-};
-
-function openShootMinigame(onCompleteCallback) {
-  const overlay = document.getElementById('shoot-overlay');
-  const cdText = document.getElementById('shoot-countdown');
-  const handleEl = document.getElementById('launcher-handle');
-  const cordEl = document.getElementById('launcher-cord');
-  const hintEl = document.getElementById('shoot-hint-text');
-  const bodyEl = document.getElementById('shoot-launcher-body');
-
-  const eqLauncher = getPartById('launcher', gameData.equipped.launcher);
-  const lColor = '#' + (eqLauncher.color || 0x10b981).toString(16).padStart(6, '0');
-  bodyEl.style.background = `linear-gradient(135deg, ${lColor}, #0f172a)`;
-
-  overlay.classList.add('active');
-  const spinTxt = gameData.spinDir === 'right' ? '右回転' : '左回転';
-  cdText.textContent = `レディ…セット！ (${spinTxt})`;
-  hintEl.innerHTML = `ランチャー: <b>${eqLauncher.name}</b> ／ <b>持ち手が本体に近い瞬間</b>を狙え！`;
-
-  handleEl.style.left = '340px';
-  cordEl.style.width = '220px';
-
-  shootState.active = false;
-  shootState.locked = false;
-  shootState.power = 0.5;
-  shootState.onComplete = onCompleteCallback;
-
-  shootState.timer1 = setTimeout(() => {
-    shootState.active = true;
-    shootState.startTime = performance.now();
-    const duration = 3000;
-
-    function animateLauncher(now) {
-      if (!overlay.classList.contains('active')) return;
-      const elapsed = now - shootState.startTime;
-
-      if (elapsed < 1000) cdText.textContent = '3';
-      else if (elapsed < 2000) cdText.textContent = '2';
-      else if (elapsed < 3000) cdText.textContent = '1';
-
-      if (!shootState.locked) {
-        const progress = Math.min(elapsed / duration, 1);
-        const distRatio = 0.5 + 0.5 * Math.cos(progress * Math.PI * 4);
-        const minLeft = 125;
-        const maxLeft = 365;
-        const currentLeft = minLeft + (maxLeft - minLeft) * distRatio;
-
-        handleEl.style.left = `${currentLeft}px`;
-        cordEl.style.width = `${Math.max(10, currentLeft - 115)}px`;
-        shootState.power = 1.0 - distRatio * 0.55;
-      }
-
-      if (elapsed < duration) {
-        shootState.rafId = requestAnimationFrame(animateLauncher);
+      saveData.bcoin += coinReward;
+      saveData.diamond += diaReward;
+      if (isVictory) {
+        saveData.wins += 1;
+        saveData.exp += 50;
+        if (saveData.exp >= saveData.rank * 100 && saveData.rank < MAX_RANK) {
+          saveData.exp = 0;
+          saveData.rank += 1;
+        }
       } else {
-        if (!shootState.locked) shootState.locked = true;
-        SoundEngine.playShoot();
-        const spdMult = eqLauncher.launchSpeedMult || 1.0;
-        const finalPct = Math.round(shootState.power * spdMult * 100);
-        cdText.textContent = `ゴーシュート！！ (パワー ${finalPct}%)`;
-        setTimeout(() => {
-          overlay.classList.remove('active');
-          if (shootState.onComplete) shootState.onComplete(shootState.power);
-        }, 450);
+        saveData.losses += 1;
       }
+
+      persistSaveData();
+      updateAllUI();
+
+      document.getElementById("res-title").textContent = isVictory ? "VICTORY!!" : "DEFEAT...";
+      document.getElementById("res-title").style.color = isVictory ? "#00e676" : "#ff2a5f";
+      document.getElementById("res-desc").textContent = `${battleState.pScore} - ${battleState.cScore} で${isVictory ? "勝利！" : "敗北…"}`;
+      document.getElementById("res-reward").textContent = diaReward > 0
+        ? `+${coinReward} Bコイン & +${diaReward} ダイヤ`
+        : `+${coinReward} Bコイン`;
+      document.getElementById("match-result-modal").classList.add("show");
     }
 
-    shootState.rafId = requestAnimationFrame(animateLauncher);
-  }, 1000);
-}
-
-function lockShootPower() {
-  if (!shootState.active || shootState.locked) return;
-  shootState.locked = true;
-  SoundEngine.playTone(740, 1180, 0.12, 'triangle', 0.14);
-  const eqLauncher = getPartById('launcher', gameData.equipped.launcher);
-  const pct = Math.round(shootState.power * (eqLauncher.launchSpeedMult || 1.0) * 100);
-  const rankLabel = pct >= 95 ? '🔥 PERFECT!!' : pct >= 75 ? '⚡ GREAT!' : '👍 GOOD!';
-  document.getElementById('shoot-hint-text').innerHTML =
-    `<span style="color:var(--accent-gold); font-size:1.2rem; font-weight:900;">${rankLabel} パワー ${pct}% でロック！</span>`;
-}
-
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && document.getElementById('shoot-overlay').classList.contains('active')) {
-    e.preventDefault();
-    lockShootPower();
-  }
-});
-
-/* =========================================================================
-   9. バトルロジック
-   ========================================================================= */
-const battleState = {
-  mode: 'preview',
-  round: 1,
-  playerScore: 0,
-  cpuScore: 0,
-  playerStats: null,
-  cpuStats: null,
-  hitCooldown: 0
-};
-
-function generateCpuBuild(rank) {
-  const maxTier = rank === 1 ? 4 : rank === 2 ? 8 : rank === 3 ? 14 : (PARTS_DB.blade || []).length;
-  const pick = (arr) => arr[Math.floor(Math.random() * Math.max(1, Math.min(maxTier, arr.length)))];
-  return {
-    blade: pick(PARTS_DB.blade).id,
-    ratchet: pick(PARTS_DB.ratchet).id,
-    bit: pick(PARTS_DB.bit).id,
-    launcher: 'l_std_winder'
-  };
-}
-
-function startMatchFlow() {
-  SoundEngine.ensureCtx();
-  SoundEngine.startBgm();
-
-  if (previewBeyGroup) {
-    scene.remove(previewBeyGroup);
-    previewBeyGroup = null;
-  }
-
-  battleState.round = 1;
-  battleState.playerScore = 0;
-  battleState.cpuScore = 0;
-  battleState.playerStats = calcBeyStats(gameData.equipped);
-
-  const cpuEq = generateCpuBuild(gameData.rank);
-  battleState.cpuStats = calcBeyStats(cpuEq);
-
-  const rankBonus = Math.max(0, (gameData.rank - 1) * 1.5);
-  battleState.cpuStats.atk = Math.max(18, battleState.cpuStats.atk - 3 + rankBonus);
-  battleState.cpuStats.def = Math.max(20, battleState.cpuStats.def + rankBonus);
-  battleState.cpuStats.sta = Math.max(22, battleState.cpuStats.sta + 2 + rankBonus);
-  battleState.cpuStats.burstRes = Math.max(45, battleState.cpuStats.burstRes + 14 + rankBonus);
-
-  const spinText = gameData.spinDir === 'right' ? '右回転' : '左回転';
-  document.getElementById('hud-p-label').textContent = `YOU (${spinText})`;
-
-  openScreen('battle');
-  updateBattleScoreHUD();
-  startNextRound();
-}
-
-function startNextRound() {
-  clearBurstFragments();
-  clearSparks();
-  if (playerBeyObj) scene.remove(playerBeyObj.mesh);
-  if (cpuBeyObj) scene.remove(cpuBeyObj.mesh);
-
-  battleState.mode = 'countdown';
-  document.getElementById('hud-round-text').textContent = `ROUND ${battleState.round}`;
-  document.getElementById('hud-p-beyname').textContent = battleState.playerStats.name;
-  document.getElementById('hud-c-name').textContent = `CP Lv.${gameData.rank} (赤)`;
-  document.getElementById('hud-c-beyname').textContent = battleState.cpuStats.name;
-
-  openShootMinigame((playerShootPower) => {
-    spawnFighters(playerShootPower);
-    battleState.mode = 'fighting';
-    showBattleBanner('BATTLE START!');
-  });
-}
-
-function spawnFighters(playerPower) {
-  const pMesh = createBeyMesh(battleState.playerStats, false);
-  const cMesh = createBeyMesh(battleState.cpuStats, true);
-
-  const pLauncher = battleState.playerStats.launcher || {};
-  const launchSpdMult = pLauncher.launchSpeedMult || 1.0;
-  const spinPwrMult = pLauncher.spinPowerMult || 1.0;
-  const critChance = pLauncher.critBonus || 0.0;
-  const isCrit = Math.random() < critChance;
-  const critMult = isCrit ? 1.25 : 1.0;
-
-  if (isCrit) {
-    setTimeout(() => showBattleBanner('⚡ LAUNCHER CRITICAL SHOOT!!'), 250);
-  }
-
-  const cpuAimAngle = Math.random() * Math.PI * 2;
-  const cpuSpawnRadius = 2.4 + Math.random() * 1.4;
-  const cStartX = Math.cos(cpuAimAngle) * cpuSpawnRadius;
-  const cStartZ = Math.sin(cpuAimAngle) * cpuSpawnRadius;
-
-  const launchDirAngle = cpuAimAngle + Math.PI + (Math.random() - 0.5) * 2.9;
-  const cpuRandomPower = 0.25 + Math.random() * 0.75;
-  const cpuLaunchSpeed = 3.0 + cpuRandomPower * 8.5;
-
-  const pStartY = getBowlHeight(2.7);
-  const cStartY = getBowlHeight(cpuSpawnRadius);
-
-  pMesh.position.set(-2.5, pStartY, 1.0);
-  cMesh.position.set(cStartX, cStartY, cStartZ);
-
-  scene.add(pMesh);
-  scene.add(cMesh);
-
-  const pMaxSpin = (440 + battleState.playerStats.sta * 8.5) * spinPwrMult;
-  const cMaxSpin = 390 + battleState.cpuStats.sta * 7.5;
-
-  const pSign = gameData.spinDir === 'right' ? -1 : 1;
-  const cSign = Math.random() < 0.5 ? -1 : 1;
-
-  const effectiveLaunch = playerPower * launchSpdMult * critMult;
-
-  playerBeyObj = {
-    mesh: pMesh,
-    stats: battleState.playerStats,
-    critMult,
-    spinSign: pSign,
-    pos: new THREE.Vector3(-2.5, 0, 1.0),
-    vel: new THREE.Vector3(4.5 * effectiveLaunch, 0, -3.5 * effectiveLaunch),
-    spin: pMaxSpin * Math.min(1.25, (0.82 + 0.18 * playerPower) * critMult),
-    maxSpin: pMaxSpin,
-    burstGauge: 0,
-    maxBurst: 280 + battleState.playerStats.burstRes * 9.0,
-    loadGauge: 0,
-    maxLoad: 100,
-    flyingDown: false,
-    flyTimer: 0,
-    forceCenterPush: false,
-    forceCenterTimer: 0,
-    gearCooldown: 0,
-    gearPhase: 'none',
-    gearTimer: 0,
-    gearSafeTimer: 0,
-    isBurst: false
-  };
-
-  cpuBeyObj = {
-    mesh: cMesh,
-    stats: battleState.cpuStats,
-    critMult: 1.0,
-    spinSign: cSign,
-    pos: new THREE.Vector3(cStartX, 0, cStartZ),
-    vel: new THREE.Vector3(Math.cos(launchDirAngle) * cpuLaunchSpeed, 0, Math.sin(launchDirAngle) * cpuLaunchSpeed),
-    spin: cMaxSpin * (0.45 + 0.55 * cpuRandomPower),
-    maxSpin: cMaxSpin,
-    burstGauge: 0,
-    maxBurst: 250 + battleState.cpuStats.burstRes * 8.0,
-    loadGauge: 0,
-    maxLoad: 100,
-    flyingDown: false,
-    flyTimer: 0,
-    forceCenterPush: false,
-    forceCenterTimer: 0,
-    gearCooldown: 0,
-    gearPhase: 'none',
-    gearTimer: 0,
-    gearSafeTimer: 0,
-    isBurst: false
-  };
-}
-
-function showBattleBanner(text) {
-  if (!gameData.effectsOn) return;
-  const el = document.getElementById('battle-banner');
-  el.textContent = text;
-  el.classList.add('show');
-  clearTimeout(el._hideTimer);
-  el._hideTimer = setTimeout(() => el.classList.remove('show'), 1150);
-}
-
-function triggerDownwardFlyOut(victimObj, winnerKey, idx) {
-  if (victimObj.flyingDown || victimObj.forceCenterPush) return;
-  victimObj.flyingDown = true;
-  victimObj.gearPhase = 'none';
-  victimObj.flyTimer = 0.85;
-
-  SoundEngine.playOverloadFly();
-  spawnSparks(victimObj.pos, 0xff3d00, 18);
-  showBattleBanner(idx === 0 ? '💥 超高負荷！下へぶっ飛び!!' : '💥 CPが高負荷で下へぶっ飛び!!');
-
-  const sideBias = (Math.random() - 0.5) * 7.5;
-  victimObj.vel.set(sideBias, 0, 17.5);
-  victimObj.mesh.rotation.x = 0.55;
-  victimObj.mesh.rotation.z = sideBias * 0.08;
-
-  setTimeout(() => {
-    if (battleState.mode !== 'fighting') return;
-    const isCenter = Math.abs(victimObj.pos.x) < 1.35;
-    if (isCenter) {
-      endRound(winnerKey, '高負荷ぶっ飛びエクストリーム', 3);
-    } else {
-      endRound(winnerKey, '高負荷ぶっ飛びオーバー', 2);
-    }
-  }, 560);
-}
-
-function triggerBurstEffect(beyObj) {
-  beyObj.isBurst = true;
-  beyObj.mesh.visible = false;
-
-  const colors = [beyObj.stats.blade.color, beyObj.stats.ratchet.color, beyObj.stats.bit.color];
-  colors.forEach((col, idx) => {
-    const frag = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.6 - idx * 0.15, 0.5 - idx * 0.12, 0.25, 16),
-      new THREE.MeshStandardMaterial({ color: col, metalness: 0.7, roughness: 0.2 })
-    );
-    frag.position.copy(beyObj.pos);
-    frag.position.y = getBowlHeight(beyObj.pos.length()) + 0.5 + idx * 0.3;
-    scene.add(frag);
-
-    const angle = (idx / 3) * Math.PI * 2 + Math.random();
-    burstFragments.push({
-      mesh: frag,
-      vel: new THREE.Vector3(Math.cos(angle) * 6, 7 + Math.random() * 3, Math.sin(angle) * 6),
-      rotVel: new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12)
-    });
-  });
-}
-
-function clearBurstFragments() {
-  burstFragments.forEach(f => scene.remove(f.mesh));
-  burstFragments = [];
-}
-
-function updateBattlePhysics(dt) {
-  if (battleState.mode !== 'fighting' || !playerBeyObj || !cpuBeyObj) return;
-
-  const fighters = [playerBeyObj, cpuBeyObj];
-  fighters.forEach((f, idx) => {
-    if (f.gearCooldown > 0) f.gearCooldown -= dt;
-    if (f.gearSafeTimer > 0) f.gearSafeTimer -= dt;
-
-    if (!f.flyingDown && f.loadGauge > 0) {
-      f.loadGauge = Math.max(0, f.loadGauge - 8.5 * dt);
+    function finishMatchAndReturn() {
+      document.getElementById("match-result-modal").classList.remove("show");
+      if (playerShowcaseGroup) playerShowcaseGroup.visible = true;
+      openScreen("home");
     }
 
-    const distFromCenter = f.pos.length();
-    const inCenterGroove = distFromCenter >= 0.85 && distFromCenter <= 1.85;
-
-    const nearTopVProtrusion = (
-      !f.flyingDown &&
-      !f.forceCenterPush &&
-      f.pos.z < -2.2 &&
-      Math.abs(f.pos.x) < 2.2 &&
-      distFromCenter >= 3.4 &&
-      distFromCenter <= 6.2
-    );
-
-    if (nearTopVProtrusion) {
-      f.forceCenterPush = true;
-      f.forceCenterTimer = 1.6;
-      f.gearPhase = 'none';
-      f.gearCooldown = 2.6;
-      f.gearSafeTimer = 1.8;
-      spawnSparks(f.pos, 0x00e676, 14);
-      SoundEngine.playGearPush();
-      showBattleBanner(idx === 0 ? '🔺 V-TRIANGLE FORCE CENTER!!' : '🔺 CP: V-TRIANGLE FORCE CENTER!');
+    function abortBattle() {
+      if (!confirm("バトルを棄権してホームに戻るで？")) return;
+      cancelAnimationFrame(shootAnimId);
+      document.getElementById("shoot-overlay").classList.remove("active");
+      battleState.active = false;
+      battleState.roundActive = false;
+      clearRoundEntities();
+      if (playerShowcaseGroup) playerShowcaseGroup.visible = true;
+      openScreen("home");
     }
 
-    if (f.forceCenterPush) {
-      f.forceCenterTimer -= dt;
-      const toOrigin = new THREE.Vector3(-f.pos.x, 0, -f.pos.z);
-      const distToOrigin = toOrigin.length();
-
-      if (distToOrigin <= 0.45 || f.forceCenterTimer <= 0) {
-        f.forceCenterPush = false;
-        f.pos.set(0, 0, 0);
-        f.vel.multiplyScalar(0.35);
+    function toggleCameraMode() {
+      cameraMode = (cameraMode + 1) % 3;
+      if (cameraMode === 0) {
+        camera.position.set(0, 13, 15);
+      } else if (cameraMode === 1) {
+        camera.position.set(0, 21, 2);
       } else {
-        const dirToOrigin = toOrigin.normalize();
-        const pushSpeed = Math.max(13.5, 11.0 * f.stats.gearBoost);
-        f.vel.copy(dirToOrigin.multiplyScalar(pushSpeed));
-        f.pos.addScaledVector(f.vel, dt);
+        camera.position.set(14, 8, 12);
       }
-
-      const spinRatio = Math.max(0, f.spin / f.maxSpin);
-      const surfaceY = getBowlHeight(f.pos.length());
-      f.mesh.position.set(f.pos.x, surfaceY, f.pos.z);
-      f.mesh.rotation.y += f.spinSign * (20 + 52 * spinRatio) * dt;
-      f.mesh.rotation.z = 0;
-      return;
+      camera.lookAt(0, 0, 0);
     }
 
-    const onOuterGear = (!f.flyingDown && f.pos.z >= -2.2 && distFromCenter >= 5.25 && distFromCenter <= 6.15);
-
-    if (onOuterGear && f.gearCooldown <= 0 && f.gearPhase === 'none') {
-      f.gearCooldown = 2.8;
-      f.gearPhase = 'ride';
-      f.gearTimer = 1.15;
-      f.gearSafeTimer = 1.15;
-      spawnSparks(f.pos, 0x00e676, 8);
-      SoundEngine.playGearPush();
-      showBattleBanner(idx === 0 ? '⚡ YOU: LONG GEAR RIDE!!' : '🔥 CP: LONG GEAR RIDE!');
+    let bannerTimer = null;
+    function showBanner(text, color = "#ffffff") {
+      const el = document.getElementById("battle-banner");
+      el.textContent = text;
+      el.style.color = color;
+      el.classList.add("show");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => el.classList.remove("show"), 1150);
     }
 
-    if (f.flyingDown) {
-      f.vel.z = Math.min(24.0, f.vel.z + 22.0 * dt);
-      f.pos.addScaledVector(f.vel, dt);
-      const surfaceY = getBowlHeight(f.pos.length()) + (1.0 - Math.max(0, f.flyTimer)) * 0.9;
-      f.mesh.position.set(f.pos.x, surfaceY, f.pos.z);
-      f.mesh.rotation.y += f.spinSign * 36 * dt;
-      f.flyTimer -= dt;
-      return;
+    // =========================================================================
+    // 11. メインアニメーションループ＆起動
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (playerShowcaseGroup && playerShowcaseGroup.visible) {
+        const dir = saveData.spinDirection === "left" ? -1 : 1;
+        playerShowcaseGroup.rotation.y += 0.045 * dir;
+      }
+
+      stepBattlePhysics();
+      renderer.render(scene, camera);
     }
 
-    if (f.gearPhase === 'ride') {
-      const alongGear = new THREE.Vector3(-f.pos.z, 0, f.pos.x).normalize().multiplyScalar(f.spinSign);
-      const toGearTrack = f.pos.clone().normalize().multiplyScalar(5.55).sub(f.pos);
-      const desiredVel = alongGear.multiplyScalar(11.5 * f.stats.gearBoost * (idx === 1 ? 0.9 : 1.05)).addScaledVector(toGearTrack, 2.2);
-      f.vel.lerp(desiredVel, 0.25);
-
-      f.gearTimer -= dt;
-      if (f.gearTimer <= 0) {
-        f.gearPhase = 'push';
-        f.gearTimer = 0.22;
-        f.gearSafeTimer = 0.85;
-        const toCenter = f.pos.clone().negate().normalize();
-        const pushPower = Math.min(11.5, 6.2 * f.stats.gearBoost * (idx === 1 ? 0.85 : 1.0));
-        f.vel.copy(toCenter.multiplyScalar(pushPower));
-        spawnSparks(f.pos, 0xffd740, 8);
-        showBattleBanner(idx === 0 ? '💥 CENTER PUSH!!' : '🔥 CP PUSH!!');
+    window.addEventListener("DOMContentLoaded", () => {
+      loadInitialSession();
+      initThreeScene();
+      updateAllUI();
+      animate();
+      if (partsDbErrorMessage) {
+        alert(partsDbErrorMessage);
       }
-    } else if (f.gearPhase === 'push') {
-      const toCenter = f.pos.clone().negate().normalize();
-      f.vel.addScaledVector(toCenter, 10 * dt);
-      f.gearTimer -= dt;
-      if (f.gearTimer <= 0) {
-        f.gearPhase = 'none';
-      }
-    } else {
-      if (distFromCenter > 0.05) {
-        let slopePull = 5.4 + Math.pow(Math.min(1, distFromCenter / STADIUM_MAX_R), 1.35) * 5.6;
-        if (inCenterGroove) slopePull *= 1.25;
-        const toCenter = f.pos.clone().negate().normalize();
-        f.vel.addScaledVector(toCenter, slopePull * dt);
-      }
-      const tangent = new THREE.Vector3(-f.pos.z, 0, f.pos.x).normalize().multiplyScalar(f.spinSign);
-      f.vel.addScaledVector(tangent, 2.6 * f.stats.speed * dt);
-    }
-
-    if (f.pos.z > 4.5 && f.gearPhase === 'none') {
-      const leftOverTarget = new THREE.Vector3(POCKET_ZONES.leftOver.x, 0, POCKET_ZONES.leftOver.z);
-      const rightOverTarget = new THREE.Vector3(POCKET_ZONES.rightOver.x, 0, POCKET_ZONES.rightOver.z);
-
-      let nearestTarget = null;
-      let nearestDist = 1.45;
-      [leftOverTarget, rightOverTarget].forEach(t => {
-        const d = f.pos.distanceTo(t);
-        if (d < nearestDist) {
-          nearestDist = d;
-          nearestTarget = t;
-        }
-      });
-
-      if (nearestTarget) {
-        const pullDir = nearestTarget.clone().sub(f.pos).normalize();
-        f.vel.addScaledVector(pullDir, 5.5 * dt);
-      }
-    }
-
-    const maxSpd = 18.5;
-    if (f.vel.length() > maxSpd) f.vel.setLength(maxSpd);
-    f.vel.multiplyScalar(1 - 0.3 * dt);
-    f.pos.addScaledVector(f.vel, dt);
-
-    const newDist = f.pos.length();
-    if (newDist > STADIUM_MAX_R - 1.2) {
-      const isGearProtected = (f.gearPhase !== 'none') || (f.gearSafeTimer > 0);
-      const speedMag = f.vel.length();
-
-      if (!isGearProtected && speedMag > 2.6) {
-        if (
-          f.pos.z > 5.85 &&
-          Math.abs(f.pos.x - POCKET_ZONES.xtreme.x) < 1.15 &&
-          f.vel.z > 1.8
-        ) {
-          endRound(idx === 0 ? 'cpu' : 'player', 'エクストリームフィニッシュ', 3);
-          return;
-        }
-        if (
-          f.pos.z > 5.05 &&
-          (
-            Math.abs(f.pos.x - POCKET_ZONES.leftOver.x) < 1.25 ||
-            Math.abs(f.pos.x - POCKET_ZONES.rightOver.x) < 1.25
-          )
-        ) {
-          endRound(idx === 0 ? 'cpu' : 'player', 'オーバーフィニッシュ', 2);
-          return;
-        }
-      }
-
-      if (newDist > STADIUM_MAX_R - 0.45) {
-        const normal = f.pos.clone().normalize();
-        f.pos.copy(normal.clone().multiplyScalar(STADIUM_MAX_R - 0.45));
-        f.vel.reflect(normal).multiplyScalar(0.8);
-      }
-    }
-
-    const stabBonus = idx === 0 ? ((f.stats.launcher && f.stats.launcher.stabilityBonus) || 0) : 0;
-    const baseDrain = idx === 1 ? 1.05 : Math.max(0.45, 0.65 - stabBonus * 0.5);
-    const drainRate = Math.max(2.0, (5.6 - f.stats.sta * 0.11) * baseDrain);
-    f.spin -= drainRate * dt;
-
-    const spinRatio = Math.max(0, f.spin / f.maxSpin);
-    const surfaceY = getBowlHeight(f.pos.length());
-    f.mesh.position.set(f.pos.x, surfaceY, f.pos.z);
-    f.mesh.rotation.y += f.spinSign * (15 + 48 * spinRatio) * dt;
-    f.mesh.rotation.z = Math.sin(performance.now() * 0.02) * (1 - spinRatio) * 0.25;
-
-    if (f.spin <= 0) {
-      f.spin = 0;
-      endRound(idx === 0 ? 'cpu' : 'player', 'スピンフィニッシュ', 1);
-      return;
-    }
-  });
-
-  if (battleState.hitCooldown > 0) battleState.hitCooldown -= dt;
-  const diff = cpuBeyObj.pos.clone().sub(playerBeyObj.pos);
-  const dist = diff.length();
-  const minDist = 1.72;
-
-  if (dist < minDist && dist > 0.001) {
-    const normal = diff.clone().normalize();
-    const overlap = minDist - dist;
-
-    if (!playerBeyObj.forceCenterPush) {
-      playerBeyObj.pos.addScaledVector(normal, -overlap * 0.5);
-    }
-    if (!cpuBeyObj.forceCenterPush) {
-      cpuBeyObj.pos.addScaledVector(normal, overlap * 0.5);
-    }
-
-    if (battleState.hitCooldown <= 0) {
-      battleState.hitCooldown = 0.2;
-      const midPt = playerBeyObj.pos.clone().add(cpuBeyObj.pos).multiplyScalar(0.5);
-      midPt.y = getBowlHeight(midPt.length());
-      spawnSparks(midPt, 0xffab40, 10);
-
-      const relSpeed = playerBeyObj.vel.clone().sub(cpuBeyObj.vel).length();
-      const impact = Math.max(5.0, relSpeed);
-      SoundEngine.playHit(impact > 11);
-
-      const pKnockback = impact * (0.65 + (cpuBeyObj.stats.atk / Math.max(20, playerBeyObj.stats.def)) * 0.35);
-      const cKnockback = impact * (0.95 + (playerBeyObj.stats.atk / Math.max(18, cpuBeyObj.stats.def)) * 0.58) * playerBeyObj.critMult;
-
-      if (!playerBeyObj.forceCenterPush) {
-        playerBeyObj.vel.addScaledVector(normal, -pKnockback);
-      }
-      if (!cpuBeyObj.forceCenterPush) {
-        cpuBeyObj.vel.addScaledVector(normal, cKnockback);
-      }
-
-      const dmgToP = impact * (cpuBeyObj.stats.atk * 0.12);
-      const dmgToC = impact * (playerBeyObj.stats.atk * 0.22) * playerBeyObj.critMult;
-
-      playerBeyObj.spin -= dmgToP * 0.35;
-      cpuBeyObj.spin -= dmgToC * 0.48;
-
-      playerBeyObj.burstGauge += dmgToP * 0.25;
-      cpuBeyObj.burstGauge += dmgToC * 0.45;
-
-      const loadGainP = impact * (cpuBeyObj.stats.atk / Math.max(18, playerBeyObj.stats.def)) * 1.45;
-      const loadGainC = impact * (playerBeyObj.stats.atk / Math.max(16, cpuBeyObj.stats.def)) * 1.65 * playerBeyObj.critMult;
-
-      if (!playerBeyObj.forceCenterPush) {
-        playerBeyObj.loadGauge = Math.min(playerBeyObj.maxLoad, playerBeyObj.loadGauge + loadGainP);
-      }
-      if (!cpuBeyObj.forceCenterPush) {
-        cpuBeyObj.loadGauge = Math.min(cpuBeyObj.maxLoad, cpuBeyObj.loadGauge + loadGainC);
-      }
-
-      if (!playerBeyObj.forceCenterPush && playerBeyObj.loadGauge >= playerBeyObj.maxLoad) {
-        triggerDownwardFlyOut(playerBeyObj, 'cpu', 0);
-        updateBattleGaugesHUD();
-        return;
-      }
-      if (!cpuBeyObj.forceCenterPush && cpuBeyObj.loadGauge >= cpuBeyObj.maxLoad) {
-        triggerDownwardFlyOut(cpuBeyObj, 'player', 1);
-        updateBattleGaugesHUD();
-        return;
-      }
-
-      if (playerBeyObj.burstGauge >= playerBeyObj.maxBurst) {
-        triggerBurstEffect(playerBeyObj);
-        endRound('cpu', 'バーストフィニッシュ', 2);
-        return;
-      }
-      if (cpuBeyObj.burstGauge >= cpuBeyObj.maxBurst) {
-        triggerBurstEffect(cpuBeyObj);
-        endRound('player', 'バーストフィニッシュ', 2);
-        return;
-      }
-    }
-  }
-
-  updateBattleGaugesHUD();
-}
-
-function updateBattleGaugesHUD() {
-  if (!playerBeyObj || !cpuBeyObj) return;
-  const pSpinPct = Math.max(0, Math.min(100, Math.round((playerBeyObj.spin / playerBeyObj.maxSpin) * 100)));
-  const cSpinPct = Math.max(0, Math.min(100, Math.round((cpuBeyObj.spin / cpuBeyObj.maxSpin) * 100)));
-  const pBurstPct = Math.max(0, Math.min(100, Math.round((playerBeyObj.burstGauge / playerBeyObj.maxBurst) * 100)));
-  const cBurstPct = Math.max(0, Math.min(100, Math.round((cpuBeyObj.burstGauge / cpuBeyObj.maxBurst) * 100)));
-  const pLoadPct = Math.max(0, Math.min(100, Math.round((playerBeyObj.loadGauge / playerBeyObj.maxLoad) * 100)));
-  const cLoadPct = Math.max(0, Math.min(100, Math.round((cpuBeyObj.loadGauge / cpuBeyObj.maxLoad) * 100)));
-
-  document.getElementById('hud-p-spin-val').textContent = `${pSpinPct}%`;
-  document.getElementById('hud-p-spin-bar').style.width = `${pSpinPct}%`;
-  document.getElementById('hud-p-burst-val').textContent = `${pBurstPct}%`;
-  document.getElementById('hud-p-burst-bar').style.width = `${pBurstPct}%`;
-  document.getElementById('hud-p-load-val').textContent = `${pLoadPct}%`;
-  document.getElementById('hud-p-load-bar').style.width = `${pLoadPct}%`;
-
-  document.getElementById('hud-c-spin-val').textContent = `${cSpinPct}%`;
-  document.getElementById('hud-c-spin-bar').style.width = `${cSpinPct}%`;
-  document.getElementById('hud-c-burst-val').textContent = `${cBurstPct}%`;
-  document.getElementById('hud-c-burst-bar').style.width = `${cBurstPct}%`;
-  document.getElementById('hud-c-load-val').textContent = `${cLoadPct}%`;
-  document.getElementById('hud-c-load-bar').style.width = `${cLoadPct}%`;
-}
-
-function updateBattleScoreHUD() {
-  document.getElementById('hud-p-score-text').textContent = `${battleState.playerScore} / 4 pt`;
-  document.getElementById('hud-c-score-text').textContent = `${battleState.cpuScore} / 4 pt`;
-
-  document.querySelectorAll('#hud-p-dots .score-dot').forEach((d, i) => d.classList.toggle('filled', i < battleState.playerScore));
-  document.querySelectorAll('#hud-c-dots .score-dot').forEach((d, i) => d.classList.toggle('filled', i < battleState.cpuScore));
-}
-
-function endRound(winner, finishName, pts) {
-  if (battleState.mode !== 'fighting') return;
-  battleState.mode = 'roundEnd';
-
-  if (winner === 'player') {
-    battleState.playerScore = Math.min(4, battleState.playerScore + pts);
-    SoundEngine.playFinish(true);
-    showBattleBanner(`🎉 ${finishName}！ +${pts}PT!`);
-  } else {
-    battleState.cpuScore = Math.min(4, battleState.cpuScore + pts);
-    SoundEngine.playFinish(false);
-    showBattleBanner(`CPの${finishName}！ (+${pts}PT)`);
-  }
-
-  updateBattleScoreHUD();
-
-  setTimeout(() => {
-    if (battleState.playerScore >= 4 || battleState.cpuScore >= 4) {
-      showMatchResult(battleState.playerScore >= 4);
-    } else {
-      battleState.round += 1;
-      startNextRound();
-    }
-  }, 1800);
-}
-
-function showMatchResult(isWin) {
-  SoundEngine.stopBgm();
-  const modal = document.getElementById('match-result-modal');
-  const titleEl = document.getElementById('res-title');
-  const descEl = document.getElementById('res-desc');
-  const rewardEl = document.getElementById('res-reward');
-
-  descEl.textContent = `スコア: ${battleState.playerScore} - ${battleState.cpuScore}`;
-
-  if (isWin) {
-    const coinReward = 250 + gameData.rank * 50;
-    gameData.bCoin += coinReward;
-    gameData.rankExp += 1;
-    let rankUpMsg = '';
-    if (gameData.rankExp >= 2) {
-      gameData.rank += 1;
-      gameData.rankExp = 0;
-      rankUpMsg = ` / 🎉 RANK ${gameData.rank} 昇格！`;
-    }
-    titleEl.textContent = '🏆 VICTORY!!';
-    titleEl.style.color = 'var(--accent-gold)';
-    rewardEl.textContent = `+${coinReward} Bコイン${rankUpMsg}`;
-  } else {
-    const consolation = 80;
-    gameData.bCoin += consolation;
-    titleEl.textContent = '💥 DEFEAT...';
-    titleEl.style.color = 'var(--accent-red)';
-    rewardEl.textContent = `参加賞: +${consolation} Bコイン`;
-  }
-
-  saveGameData();
-  modal.classList.add('show');
-}
-
-function finishMatchAndReturn() {
-  document.getElementById('match-result-modal').classList.remove('show');
-  clearBurstFragments();
-  clearSparks();
-  if (playerBeyObj) scene.remove(playerBeyObj.mesh);
-  if (cpuBeyObj) scene.remove(cpuBeyObj.mesh);
-  openScreen('home');
-}
-
-function abortBattle() {
-  SoundEngine.stopBgm();
-  clearTimeout(shootState.timer1);
-  cancelAnimationFrame(shootState.rafId);
-  document.getElementById('shoot-overlay').classList.remove('active');
-  clearBurstFragments();
-  clearSparks();
-  if (playerBeyObj) scene.remove(playerBeyObj.mesh);
-  if (cpuBeyObj) scene.remove(cpuBeyObj.mesh);
-  openScreen('home');
-}
-
-function toggleCameraMode() {
-  cameraMode = (cameraMode + 1) % 3;
-}
-
-/* =========================================================================
-   10. メイン描画ループ
-   ========================================================================= */
-let lastFrameTime = performance.now();
-
-function animateLoop(now) {
-  requestAnimationFrame(animateLoop);
-  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
-  lastFrameTime = now;
-
-  if (battleState.mode === 'preview' && previewBeyGroup) {
-    const previewSign = gameData.spinDir === 'right' ? -1 : 1;
-    previewBeyGroup.rotation.y += previewSign * 3.5 * dt;
-    camera.position.lerp(new THREE.Vector3(0, 5.2, 6.2), 0.08);
-    camera.lookAt(0, 0.7, 0.5);
-  }
-
-  updateBattlePhysics(dt);
-
-  for (let i = sparkParticles.length - 1; i >= 0; i--) {
-    const s = sparkParticles[i];
-    s.vel.y -= 14 * dt;
-    s.mesh.position.addScaledVector(s.vel, dt);
-    s.life -= dt;
-    if (s.life <= 0) {
-      scene.remove(s.mesh);
-      sparkParticles.splice(i, 1);
-    }
-  }
-
-  burstFragments.forEach(f => {
-    f.vel.y -= 16 * dt;
-    f.mesh.position.addScaledVector(f.vel, dt);
-    f.mesh.rotation.x += f.rotVel.x * dt;
-    f.mesh.rotation.y += f.rotVel.y * dt;
-    if (f.mesh.position.y < 0.15) {
-      f.mesh.position.y = 0.15;
-      f.vel.y *= -0.4;
-      f.vel.x *= 0.85;
-      f.vel.z *= 0.85;
-    }
-  });
-
-  if (battleState.mode === 'fighting' || battleState.mode === 'roundEnd' || battleState.mode === 'countdown') {
-    if (cameraMode === 0) {
-      camera.position.lerp(new THREE.Vector3(0, 13.0, 14.2), 0.08);
-      camera.lookAt(0, 0, 0.6);
-    } else if (cameraMode === 1 && playerBeyObj && cpuBeyObj) {
-      const mid = playerBeyObj.pos.clone().add(cpuBeyObj.pos).multiplyScalar(0.5);
-      camera.position.lerp(new THREE.Vector3(mid.x * 0.6, 10.0, mid.z * 0.6 + 11.0), 0.08);
-      camera.lookAt(mid.x, 0.1, mid.z);
-    } else {
-      camera.position.lerp(new THREE.Vector3(0, 18.0, 0.5), 0.08);
-      camera.lookAt(0, 0, 0.6);
-    }
-  }
-
-  renderer.render(scene, camera);
-}
-
-initThreeJS();
-renderHomeScreen();
-drawSideView();
-restoreSessionFromCloud();
-requestAnimationFrame(animateLoop);
-</script>
+    });
+  </script>
 </body>
 </html>
