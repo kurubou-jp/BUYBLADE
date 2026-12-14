@@ -1017,6 +1017,7 @@
 
         <div class="home-menu-buttons">
           <button class="btn btn-battle" onclick="openBattleModeModal()">⚔️ バトルに出る</button>
+          <button class="btn btn-account" onclick="openScreen('room')">🌐 ルーム対戦</button>
           <button class="btn btn-custom" onclick="openScreen('custom')">🛠️ カスタマイズ</button>
           <button class="btn btn-hangar" onclick="openScreen('hangar')">📦 ベイ倉庫</button>
           <button class="btn btn-shop" onclick="openScreen('shop')">🛒 ショップ</button>
@@ -1125,6 +1126,79 @@
         </div>
 
         <div id="index-items-grid" class="items-grid"></div>
+      </div>
+    </div>
+
+    <!-- ルーム対戦画面 -->
+    <div id="screen-room" class="screen">
+      <div class="panel-screen">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">🌐 ルーム対戦ロビー</div>
+            <div id="room-conn-status" style="font-size:0.82rem; color:#94a3b8; margin-top:3px;">
+              サーバー未接続
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-back" onclick="leaveRoomAndBack('home')">← ホームに戻る</button>
+          </div>
+        </div>
+
+        <div class="auth-card" style="max-width:560px;">
+          <!-- 部屋に入る前（作成・参加） -->
+          <div id="room-lobby-setup" style="display:flex; flex-direction:column; gap:14px;">
+            <button type="button" class="btn btn-battle" style="width:100%;" onclick="createRoom()">
+              🏠 新しいルームを作る（6桁コード発行）
+            </button>
+
+            <div style="border-top:1px solid rgba(255,255,255,0.12); padding-top:14px; display:flex; flex-direction:column; gap:10px;">
+              <div class="auth-field">
+                <label for="room-code-input">6桁のルームコードを入力して参加</label>
+                <input
+                  type="text"
+                  id="room-code-input"
+                  maxlength="6"
+                  inputmode="numeric"
+                  placeholder="例: 482913"
+                  onkeydown="if (event.key === 'Enter') joinRoomByInput();"
+                />
+              </div>
+              <button type="button" class="btn btn-custom" style="width:100%;" onclick="joinRoomByInput()">
+                🚪 ルームに参加する
+              </button>
+            </div>
+
+            <div id="room-error-msg" class="auth-status-msg"></div>
+          </div>
+
+          <!-- 部屋に入った後（待機・対戦開始） -->
+          <div id="room-active-view" style="display:none; flex-direction:column; gap:14px;">
+            <div style="background:rgba(2,6,23,0.6); border:1px solid rgba(56,189,248,0.35); border-radius:14px; padding:14px; text-align:center;">
+              <div style="font-size:0.8rem; color:#94a3b8;">ルームコード</div>
+              <div id="room-display-code" style="font-size:2rem; font-weight:900; letter-spacing:6px; color:#00e5ff; margin-top:4px;">------</div>
+              <div id="room-role-badge" style="font-size:0.82rem; color:#cbd5e1; margin-top:4px;">ホスト</div>
+            </div>
+
+            <div style="background:rgba(15,23,42,0.85); border-radius:12px; padding:12px 14px; font-size:0.88rem; line-height:1.7;">
+              <div>あなた: <b id="room-my-info" style="color:#38bdf8;">-</b></div>
+              <div>対戦相手: <b id="room-opp-info" style="color:#fbbf24;">相手を待ってるで…</b></div>
+            </div>
+
+            <div id="room-host-controls" style="display:none;">
+              <button type="button" id="btn-room-start" class="btn btn-battle" style="width:100%;" disabled onclick="requestStartRoomMatch()">
+                ⚔️ ルーム対戦を始める
+              </button>
+            </div>
+
+            <div id="room-guest-waiting" style="display:none; text-align:center; font-size:0.88rem; color:#94a3b8;">
+              ホストがバトルを開始するのを待ってるで…
+            </div>
+
+            <button type="button" class="btn btn-back" style="width:100%;" onclick="leaveRoom()">
+              🏃 ルームから抜ける
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2080,6 +2154,8 @@ function openScreen(name) {
     renderIndexGrid();
   } else if (name === 'account') {
     renderAccountScreen();
+  } else if (name === 'room') {
+    renderRoomScreen();
   }
 }
 
@@ -3841,6 +3917,321 @@ renderHomeScreen();
 drawSideView();
 restoreSessionFromCloud();
 requestAnimationFrame(animateLoop);
+
+/* =========================================================================
+   11. WebSocket ルーム対戦システム
+   ========================================================================= */
+const ROOM_WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+
+const roomState = {
+  ws: null,
+  connected: false,
+  roomCode: null,
+  role: null, // 'host' | 'guest'
+  opponentName: null,
+  opponentBuild: null,
+  isRoomMatch: false
+};
+
+function setRoomError(msg) {
+  const el = document.getElementById('room-error-msg');
+  if (!el) return;
+  if (!msg) {
+    el.className = 'auth-status-msg';
+    el.textContent = '';
+    return;
+  }
+  el.className = 'auth-status-msg error';
+  el.textContent = msg;
+}
+
+function getMyPlayerName() {
+  return (authSession && authSession.name) ? authSession.name : (gameData.name || 'ゲスト');
+}
+
+function getMyRoomPayload() {
+  const stats = calcBeyStats(gameData.equipped);
+  return {
+    playerName: getMyPlayerName(),
+    rank: gameData.rank,
+    spinDir: gameData.spinDir,
+    beyName: stats.name,
+    equipped: { ...gameData.equipped },
+    stats: {
+      atk: stats.atk,
+      def: stats.def,
+      sta: stats.sta,
+      burstRes: stats.burstRes,
+      speed: stats.speed,
+      gearBoost: stats.gearBoost,
+      blade: stats.blade,
+      ratchet: stats.ratchet,
+      bit: stats.bit,
+      launcher: stats.launcher
+    }
+  };
+}
+
+function renderRoomScreen() {
+  updateHeaderUI();
+  const statusEl = document.getElementById('room-conn-status');
+  const setupEl = document.getElementById('room-lobby-setup');
+  const activeEl = document.getElementById('room-active-view');
+  const hostCtrl = document.getElementById('room-host-controls');
+  const guestWait = document.getElementById('room-guest-waiting');
+  const startBtn = document.getElementById('btn-room-start');
+
+  if (statusEl) {
+    statusEl.textContent = roomState.connected ? '🟢 サーバー接続中' : '⚪ サーバー未接続（操作時に自動接続）';
+  }
+
+  if (!roomState.roomCode) {
+    setupEl.style.display = 'flex';
+    activeEl.style.display = 'none';
+    return;
+  }
+
+  setupEl.style.display = 'none';
+  activeEl.style.display = 'flex';
+
+  document.getElementById('room-display-code').textContent = roomState.roomCode;
+  document.getElementById('room-role-badge').textContent =
+    roomState.role === 'host' ? '👑 あなたがホスト（部屋作成者）' : '🎟️ あなたがゲスト（参加者）';
+
+  const myStats = calcBeyStats(gameData.equipped);
+  document.getElementById('room-my-info').textContent =
+    `${getMyPlayerName()}（RANK ${gameData.rank} / ${myStats.name}）`;
+
+  const oppEl = document.getElementById('room-opp-info');
+  if (roomState.opponentName) {
+    const oppBey = roomState.opponentBuild && roomState.opponentBuild.beyName
+      ? ` / ${roomState.opponentBuild.beyName}`
+      : '';
+    oppEl.textContent = `${roomState.opponentName}${oppBey}`;
+  } else {
+    oppEl.textContent = '相手を待ってるで…';
+  }
+
+  if (roomState.role === 'host') {
+    hostCtrl.style.display = 'block';
+    guestWait.style.display = 'none';
+    startBtn.disabled = !roomState.opponentName;
+    startBtn.textContent = roomState.opponentName
+      ? '⚔️ ルーム対戦を始める'
+      : '⏳ 相手の参加待ち…';
+  } else {
+    hostCtrl.style.display = 'none';
+    guestWait.style.display = 'block';
+  }
+}
+
+function connectRoomSocket(onOpenCallback) {
+  setRoomError('');
+
+  if (roomState.ws && roomState.ws.readyState === WebSocket.OPEN) {
+    if (typeof onOpenCallback === 'function') onOpenCallback();
+    return;
+  }
+
+  if (roomState.ws && roomState.ws.readyState === WebSocket.CONNECTING) {
+    roomState.ws.addEventListener('open', () => {
+      if (typeof onOpenCallback === 'function') onOpenCallback();
+    }, { once: true });
+    return;
+  }
+
+  const ws = new WebSocket(ROOM_WS_URL);
+  roomState.ws = ws;
+
+  ws.addEventListener('open', () => {
+    roomState.connected = true;
+    renderRoomScreen();
+    if (typeof onOpenCallback === 'function') onOpenCallback();
+  });
+
+  ws.addEventListener('message', (event) => {
+    let msg;
+    try {
+      msg = JSON.parse(event.data);
+    } catch (e) {
+      return;
+    }
+    handleRoomMessage(msg);
+  });
+
+  ws.addEventListener('close', () => {
+    roomState.connected = false;
+    roomState.roomCode = null;
+    roomState.role = null;
+    roomState.opponentName = null;
+    roomState.opponentBuild = null;
+    roomState.isRoomMatch = false;
+    renderRoomScreen();
+  });
+
+  ws.addEventListener('error', () => {
+    roomState.connected = false;
+    setRoomError('WebSocketサーバーに接続できへんかったで！サーバーが起動しとるか確認してな。');
+    renderRoomScreen();
+  });
+}
+
+function sendRoomMessage(payload) {
+  if (!roomState.ws || roomState.ws.readyState !== WebSocket.OPEN) return false;
+  roomState.ws.send(JSON.stringify(payload));
+  return true;
+}
+
+function createRoom() {
+  connectRoomSocket(() => {
+    sendRoomMessage({
+      type: 'create_room',
+      ...getMyRoomPayload()
+    });
+  });
+}
+
+function joinRoomByInput() {
+  const input = document.getElementById('room-code-input');
+  const code = (input ? input.value : '').trim();
+  if (!/^\d{6}$/.test(code)) {
+    setRoomError('6桁の数字のルームコードを入力してな！');
+    return;
+  }
+
+  connectRoomSocket(() => {
+    sendRoomMessage({
+      type: 'join_room',
+      roomCode: code,
+      ...getMyRoomPayload()
+    });
+  });
+}
+
+function leaveRoom() {
+  roomState.roomCode = null;
+  roomState.role = null;
+  roomState.opponentName = null;
+  roomState.opponentBuild = null;
+  roomState.isRoomMatch = false;
+  if (roomState.ws) {
+    try { roomState.ws.close(); } catch (e) {}
+    roomState.ws = null;
+  }
+  roomState.connected = false;
+  setRoomError('');
+  renderRoomScreen();
+}
+
+function leaveRoomAndBack(targetScreen = 'home') {
+  leaveRoom();
+  openScreen(targetScreen);
+}
+
+function requestStartRoomMatch() {
+  if (roomState.role !== 'host' || !roomState.opponentName) return;
+  const payload = getMyRoomPayload();
+  sendRoomMessage({
+    type: 'room_start_match',
+    hostInfo: payload
+  });
+  beginRoomBattle(payload);
+}
+
+function beginRoomBattle(opponentInfo) {
+  roomState.isRoomMatch = true;
+  roomState.opponentBuild = opponentInfo || null;
+  roomState.opponentName = (opponentInfo && opponentInfo.playerName) || '対戦相手';
+
+  SoundEngine.ensureCtx();
+  SoundEngine.startBgm();
+
+  if (previewBeyGroup) {
+    scene.remove(previewBeyGroup);
+    previewBeyGroup = null;
+  }
+
+  battleState.battleMode = 'room';
+  battleState.round = 1;
+  battleState.playerScore = 0;
+  battleState.cpuScore = 0;
+  battleState.playerStats = calcBeyStats(gameData.equipped);
+
+  const oppEq = (opponentInfo && opponentInfo.equipped) || generateCpuBuild(gameData.rank);
+  battleState.cpuStats = calcBeyStats(oppEq);
+
+  const spinText = gameData.spinDir === 'right' ? '右回転' : '左回転';
+  document.getElementById('hud-p-label').textContent = `YOU (${spinText})`;
+
+  openScreen('battle');
+  updateBattleScoreHUD();
+  startNextRound();
+}
+
+function handleRoomMessage(msg) {
+  if (!msg || !msg.type) return;
+
+  if (msg.type === 'error') {
+    setRoomError(msg.message || 'ルーム通信でエラーが起きたで！');
+    return;
+  }
+
+  if (msg.type === 'room_created') {
+    roomState.roomCode = msg.roomCode;
+    roomState.role = 'host';
+    roomState.opponentName = null;
+    roomState.opponentBuild = null;
+    setRoomError('');
+    renderRoomScreen();
+    showBattleBanner(`🏠 ルーム作成！コード: ${msg.roomCode}`);
+    return;
+  }
+
+  if (msg.type === 'room_joined') {
+    roomState.roomCode = msg.roomCode;
+    roomState.role = 'guest';
+    setRoomError('');
+    sendRoomMessage({
+      type: 'room_player_info',
+      info: getMyRoomPayload()
+    });
+    renderRoomScreen();
+    showBattleBanner(`🚪 ルーム ${msg.roomCode} に入室したで！`);
+    return;
+  }
+
+  if (msg.type === 'opponent_joined') {
+    roomState.opponentName = msg.playerName || '対戦相手';
+    if (roomState.role === 'host') {
+      sendRoomMessage({
+        type: 'room_player_info',
+        info: getMyRoomPayload()
+      });
+    }
+    renderRoomScreen();
+    showBattleBanner(`⚡ ${roomState.opponentName} が参加したで！`);
+    return;
+  }
+
+  if (msg.type === 'room_player_info' && msg.info) {
+    roomState.opponentBuild = msg.info;
+    roomState.opponentName = msg.info.playerName || roomState.opponentName || '対戦相手';
+    renderRoomScreen();
+    return;
+  }
+
+  if (msg.type === 'room_start_match') {
+    beginRoomBattle(msg.hostInfo || roomState.opponentBuild);
+    return;
+  }
+
+  if (msg.type === 'opponent_left') {
+    roomState.opponentName = null;
+    roomState.opponentBuild = null;
+    renderRoomScreen();
+    showBattleBanner('👋 対戦相手がルームから抜けたで');
+  }
+}
 </script>
 </body>
 </html>
