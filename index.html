@@ -1379,27 +1379,32 @@ const SoundEngine = {
   }
 };
 
-/* =========================================================================
-   1. パーツデータベース参照
-   ========================================================================= */
-const FALLBACK_PARTS_DB = {
-  blade: [
-    { id: 'b_proto', name: 'プロトセイバー', type: 'balance', rarity: 'N', price: 0, atk: 12, def: 13, sta: 14, burstRes: 18, weight: 1.0, balance: 0.82, sharpness: 0.45, speed: 1.25, color: 0x0ea5e9, accent: 0x7dd3fc, bladeStyle: 'twin_slash' }
-  ],
-  ratchet: [
-    { id: 'r_360', name: '3-60 (3爪低重心)', type: 'balance', rarity: 'N', price: 0, atk: 11, def: 12, sta: 14, burstRes: 19, weight: 1.0, balance: 0.85, height: 0.20, radius: 0.56, lugs: 3, color: 0x64748b }
-  ],
-  bit: [
-    { id: 't_flat', name: 'F (太フラット軸)', type: 'attack', rarity: 'N', price: 0, atk: 14, def: 10, sta: 12, burstRes: 18, weight: 1.0, balance: 0.78, sharpness: 0.40, speed: 1.55, gearBoost: 1.80, friction: 0.014, color: 0x0284c7, tipType: 'flat' }
-  ],
-  launcher: [
-    { id: 'l_std_winder', name: 'スタンダードワインダー', type: 'balance', rarity: 'N', price: 0, desc: '基本のワインダーランチャー。初速と回転のバランスが良い。', launchSpeedMult: 1.0, spinPowerMult: 1.0, stabilityBonus: 0.0, critBonus: 0.0, color: 0x0284c7, style: 'winder', unlocked: true }
-  ]
-};
 
-const PARTS_DB = (window.PARTS_DB && window.PARTS_DB.blade && window.PARTS_DB.launcher)
-  ? window.PARTS_DB
-  : FALLBACK_PARTS_DB;
+let partsDbErrorMessage = null;
+if (typeof PARTS_DB === "undefined" || !PARTS_DB || typeof PARTS_DB !== "object") {
+  partsDbErrorMessage = "通信エラー: parts-db.js を読み込めへんかったで。通信状態を確認して再読み込みしてな。";
+}
+
+const DB = partsDbErrorMessage ? null : PARTS_DB;
+
+function ensurePartsDbLoaded() {
+  if (partsDbErrorMessage) {
+    alert(partsDbErrorMessage);
+    return false;
+  }
+  return true;
+}
+/*DBkannrenn*/
+function getPartById(category, id) {
+  if (!ensurePartsDbLoaded()) return null;
+  const list = DB[category];
+  if (!Array.isArray(list) || list.length === 0) {
+    partsDbErrorMessage = `通信エラー: ${category} のパーツデータが取得できへんかったで。`;
+    alert(partsDbErrorMessage);
+    return null;
+  }
+  return list.find(item => item.id === id) || null;
+}
 
 /* =========================================================================
    2. ユーザー名＆パスワード認証アカウントシステム（自動クラウド保存）
@@ -1454,6 +1459,7 @@ function normalizeProfile(raw, fallbackName = 'ゲスト', fallbackId = 'guest')
     id: p.id || fallbackId,
     name: (p.name && String(p.name).trim()) ? String(p.name).trim().slice(0, 20) : fallbackName,
     spinDir: p.spinDir === 'left' ? 'left' : 'right',
+    rank: Number.isFinite(p.rank) ? Math.min(MAX_RANK, Math.max(1, p.rank)) : base.rank,
     effectsOn: typeof p.effectsOn === 'boolean' ? p.effectsOn : true,
     owned: {
       ...base.owned,
@@ -1616,7 +1622,22 @@ function updateHeaderUI() {
   document.getElementById('ui-diamond').textContent = gameData.diamond;
   document.getElementById('ui-ruby').textContent = gameData.ruby;
 
-  const rankTitles = ['ビギナー', 'ルーキー', 'チャレンジャー', 'エリート', 'マスター', 'レジェンド'];
+  const MAX_RANK = 50;
+
+　const RANK_TITLES = [
+  　{ minRank: 1, title: "ビギナー" },
+　  { minRank: 3, title: "ルーキー" },
+　  { minRank: 6, title: "チャレンジャー" },
+　  { minRank: 10, title: "ストライカー" },
+　  { minRank: 15, title: "ブレーダー" },
+　  { minRank: 20, title: "ベテラン" },
+　  { minRank: 25, title: "マスター" },
+　  { minRank: 30, title: "エース" },
+　  { minRank: 35, title: "チャンピオン" },
+　  { minRank: 40, title: "グランドチャンピオン" },
+　  { minRank: 45, title: "ゴッドブレーダー" },
+　  { minRank: 50, title: "レジェンド" }
+　];
   const title = rankTitles[Math.min(gameData.rank - 1, rankTitles.length - 1)];
   document.getElementById('ui-rank').textContent = `RANK ${gameData.rank} (${title})`;
 
@@ -3637,20 +3658,18 @@ function showMatchResult(isWin) {
     gameData.bCoin += coinReward;
     gameData.rankExp += 1;
     let rankUpMsg = '';
-    if (gameData.rankExp >= 2) {
+    if (gameData.rank < MAX_RANK && gameData.rankExp >= 2) {
       gameData.rank += 1;
       gameData.rankExp = 0;
       rankUpMsg = ` / 🎉 RANK ${gameData.rank} 昇格！`;
+    } else if (gameData.rank >= MAX_RANK) {
+      gameData.rank = MAX_RANK;
+      gameData.rankExp = 0;
+      rankUpMsg = ' / 👑 RANK 50 MAX到達！';
     }
     titleEl.textContent = '🏆 VICTORY!!';
     titleEl.style.color = 'var(--accent-gold)';
     rewardEl.textContent = `+${coinReward} Bコイン${rankUpMsg}`;
-  } else {
-    const consolation = 80;
-    gameData.bCoin += consolation;
-    titleEl.textContent = '💥 DEFEAT...';
-    titleEl.style.color = 'var(--accent-red)';
-    rewardEl.textContent = `参加賞: +${consolation} Bコイン`;
   }
 
   saveGameData();
