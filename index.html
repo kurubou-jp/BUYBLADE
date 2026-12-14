@@ -1016,7 +1016,7 @@
         </div>
 
         <div class="home-menu-buttons">
-          <button class="btn btn-battle" onclick="startMatchFlow()">⚔️ バトルに出る</button>
+          <button class="btn btn-battle" onclick="openBattleModeModal()">⚔️ バトルに出る</button>
           <button class="btn btn-custom" onclick="openScreen('custom')">🛠️ カスタマイズ</button>
           <button class="btn btn-hangar" onclick="openScreen('hangar')">📦 ベイ倉庫</button>
           <button class="btn btn-shop" onclick="openScreen('shop')">🛒 ショップ</button>
@@ -1272,6 +1272,26 @@
       <button class="btn btn-battle" style="width:100%; padding:14px; font-size:1.1rem;" onclick="finishMatchAndReturn()">ホームへ戻る</button>
     </div>
   </div>
+  <!-- 対戦モード選択モーダル -->
+<div id="battle-mode-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-title">⚔️ 対戦モード選択</div>
+    <p style="color:#cbd5e1; font-size:0.9rem; margin-bottom:18px;">
+      今回のバトルモードを選んでな！
+    </p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button type="button" class="btn btn-battle" onclick="selectBattleMode('adaptive')">
+        🎯 適応ランク戦（自分のRANKに合わせる）
+      </button>
+      <button type="button" class="btn btn-gacha" onclick="selectBattleMode('lv100')">
+        🔥 LV.100 チャレンジ戦（超強力CPU・高報酬）
+      </button>
+      <button type="button" class="btn btn-back" style="margin-top:4px;" onclick="closeBattleModeModal()">
+        キャンセル
+      </button>
+    </div>
+  </div>
+</div>
 <script>
 /* =========================================================================
    0. Web Audio API 効果音＆BGMシステム
@@ -3102,6 +3122,7 @@ window.addEventListener('keydown', (e) => {
    ========================================================================= */
 const battleState = {
   mode: 'preview',
+  battleMode: 'adaptive', // 'adaptive' または 'lv100'
   round: 1,
   playerScore: 0,
   cpuScore: 0,
@@ -3110,18 +3131,25 @@ const battleState = {
   hitCooldown: 0
 };
 
-function generateCpuBuild(rank) {
-  const maxTier = rank === 1 ? 4 : rank === 2 ? 8 : rank === 3 ? 14 : (PARTS_DB.blade || []).length;
-  const pick = (arr) => arr[Math.floor(Math.random() * Math.max(1, Math.min(maxTier, arr.length)))];
-  return {
-    blade: pick(PARTS_DB.blade).id,
-    ratchet: pick(PARTS_DB.ratchet).id,
-    bit: pick(PARTS_DB.bit).id,
-    launcher: 'l_std_winder'
-  };
+function openBattleModeModal() {
+  SoundEngine.playTone(540, 720, 0.08, 'triangle', 0.08);
+  const modal = document.getElementById('battle-mode-modal');
+  if (modal) modal.classList.add('show');
 }
 
-function startMatchFlow() {
+function closeBattleModeModal() {
+  const modal = document.getElementById('battle-mode-modal');
+  if (modal) modal.classList.remove('show');
+}
+
+function selectBattleMode(mode) {
+  closeBattleModeModal();
+  startMatchFlow(mode);
+}
+
+function startMatchFlow(mode = 'adaptive') {
+  if (!ensurePartsDbLoaded()) return;
+
   SoundEngine.ensureCtx();
   SoundEngine.startBgm();
 
@@ -3130,19 +3158,28 @@ function startMatchFlow() {
     previewBeyGroup = null;
   }
 
+  battleState.battleMode = mode === 'lv100' ? 'lv100' : 'adaptive';
   battleState.round = 1;
   battleState.playerScore = 0;
   battleState.cpuScore = 0;
   battleState.playerStats = calcBeyStats(gameData.equipped);
 
-  const cpuEq = generateCpuBuild(gameData.rank);
+  const effectiveRank = battleState.battleMode === 'lv100' ? 100 : gameData.rank;
+  const cpuEq = generateCpuBuild(effectiveRank);
   battleState.cpuStats = calcBeyStats(cpuEq);
 
-  const rankBonus = Math.max(0, (gameData.rank - 1) * 1.5);
-  battleState.cpuStats.atk = Math.max(18, battleState.cpuStats.atk - 3 + rankBonus);
-  battleState.cpuStats.def = Math.max(20, battleState.cpuStats.def + rankBonus);
-  battleState.cpuStats.sta = Math.max(22, battleState.cpuStats.sta + 2 + rankBonus);
-  battleState.cpuStats.burstRes = Math.max(45, battleState.cpuStats.burstRes + 14 + rankBonus);
+  if (battleState.battleMode === 'lv100') {
+    battleState.cpuStats.atk = Math.max(45, battleState.cpuStats.atk + 28);
+    battleState.cpuStats.def = Math.max(45, battleState.cpuStats.def + 25);
+    battleState.cpuStats.sta = Math.max(50, battleState.cpuStats.sta + 30);
+    battleState.cpuStats.burstRes = Math.max(90, battleState.cpuStats.burstRes + 40);
+  } else {
+    const rankBonus = Math.max(0, (gameData.rank - 1) * 1.5);
+    battleState.cpuStats.atk = Math.max(18, battleState.cpuStats.atk - 3 + rankBonus);
+    battleState.cpuStats.def = Math.max(20, battleState.cpuStats.def + rankBonus);
+    battleState.cpuStats.sta = Math.max(22, battleState.cpuStats.sta + 2 + rankBonus);
+    battleState.cpuStats.burstRes = Math.max(45, battleState.cpuStats.burstRes + 14 + rankBonus);
+  }
 
   const spinText = gameData.spinDir === 'right' ? '右回転' : '左回転';
   document.getElementById('hud-p-label').textContent = `YOU (${spinText})`;
@@ -3161,7 +3198,8 @@ function startNextRound() {
   battleState.mode = 'countdown';
   document.getElementById('hud-round-text').textContent = `ROUND ${battleState.round}`;
   document.getElementById('hud-p-beyname').textContent = battleState.playerStats.name;
-  document.getElementById('hud-c-name').textContent = `CP Lv.${gameData.rank} (赤)`;
+  document.getElementById('hud-c-name').textContent =
+    battleState.battleMode === 'lv100' ? 'CP LV.100 (赤)' : `CP Lv.${gameData.rank} (赤)`;
   document.getElementById('hud-c-beyname').textContent = battleState.cpuStats.name;
 
   openShootMinigame((playerShootPower) => {
