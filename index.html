@@ -1607,14 +1607,7 @@ const TYPE_LABELS = {
   balance: '⚖️ バランス'
 };
 
-function getRankTitle(rank) {
-  const r = Math.min(MAX_RANK, Math.max(1, Number(rank) || 1));
-  let current = 'ビギナー';
-  for (const item of RANK_TITLES) {
-    if (r >= item.minRank) current = item.title;
-  }
-  return current;
-}
+
 
 const MAX_RANK = 50;
 
@@ -1640,6 +1633,34 @@ function getRankTitle(rank) {
     if (r >= item.minRank) current = item.title;
   }
   return current;
+}
+
+function updateHeaderUI() {
+  const displayName = authSession ? authSession.name : 'ゲスト';
+  document.getElementById('ui-account-name').textContent = displayName;
+
+  const homeSub = document.getElementById('home-account-sub');
+  if (homeSub) {
+    homeSub.textContent = authSession
+      ? `ログイン中: ${authSession.name} (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`
+      : `ゲストプレイ中 (RANK ${gameData.rank} / 🪙 ${gameData.bCoin})`;
+  }
+
+  document.getElementById('ui-bcoin').textContent = gameData.bCoin;
+  document.getElementById('ui-diamond').textContent = gameData.diamond;
+  document.getElementById('ui-ruby').textContent = gameData.ruby;
+
+  const title = getRankTitle(gameData.rank);
+  document.getElementById('ui-rank').textContent = `RANK ${gameData.rank} (${title})`;
+
+  const effBtn = document.getElementById('btn-effect-toggle');
+  if (gameData.effectsOn) {
+    effBtn.textContent = '✨ 効果: ON';
+    effBtn.classList.remove('off');
+  } else {
+    effBtn.textContent = '💤 効果: OFF';
+    effBtn.classList.add('off');
+  }
 }
   
 function toggleEffects() {
