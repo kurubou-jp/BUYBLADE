@@ -1319,6 +1319,20 @@
 </div>
 <script>
 
+function setMainSlotAccount(accountId) {
+  const target = accountManager.accounts.find(a => a.id === accountId);
+  if (!target) return;
+  syncActiveAccountProgress();
+  accountManager.mainId = target.id;
+  accountManager.activeId = target.id;
+  applySlotAccountToGameData(target);
+  persistAccountManager();
+  if (typeof updateHeaderUI === 'function') updateHeaderUI();
+  if (typeof renderAccountScreenUI === 'function') renderAccountScreenUI();
+  if (typeof setAuthStatus === 'function') {
+    setAuthStatus(`⭐「${target.username}」をメインアカウントに設定したで！`, 'success');
+  }
+}
 
 function setActiveAccountAsMain() {
   if (!accountManager.activeId) return;
