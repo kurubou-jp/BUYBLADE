@@ -1,11 +1,10 @@
 /* =========================================================================
    BUYBLADE - 拡張パーツデータベース (parts-db.js)
-   ブレード: 300種 / ラチェット: 300種 / ビット: 300種 / ランチャー: 300種
+   ブレード: 300種 / ラチェット: 300種 / ビット: 300種 / ランチャー: 50種
    ========================================================================= */
 
 (function () {
   const TYPES = ['attack', 'defense', 'stamina', 'balance'];
-  const RARITIES = ['N', 'R', 'SR', 'SSR', 'UR'];
   const PALETTES = [
     { color: 0x0ea5e9, accent: 0x7dd3fc },
     { color: 0xea580c, accent: 0xfdba74 },
@@ -51,11 +50,20 @@
   ];
   const LAUNCHER_STYLES = ['winder', 'light', 'string', 'gear', 'grip', 'crank'];
 
-  function pickRarity(index) {
-    if (index < 60) return 'N';
-    if (index < 135) return 'R';
-    if (index < 205) return 'SR';
-    if (index < 265) return 'SSR';
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function pickRandom(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function pickRandomRarity() {
+    const r = Math.random();
+    if (r < 0.25) return 'N';
+    if (r < 0.55) return 'R';
+    if (r < 0.80) return 'SR';
+    if (r < 0.94) return 'SSR';
     return 'UR';
   }
 
@@ -69,9 +77,9 @@
     }
   }
 
-  function rarityPrice(rarity, index) {
+  function rarityPrice(rarity) {
     const base = { N: 150, R: 320, SR: 680, SSR: 1250, UR: 2200 }[rarity] || 150;
-    return base + ((index * 17) % 240);
+    return base + randInt(0, 240);
   }
 
   function makeBlades(count = 300) {
@@ -151,36 +159,36 @@
     ];
 
     for (let i = list.length; i < count; i++) {
-      const type = TYPES[i % TYPES.length];
-      const rarity = pickRarity(i);
+      const type = pickRandom(TYPES);
+      const rarity = pickRandomRarity();
       const bonus = rarityBonus(rarity);
-      const pal = PALETTES[i % PALETTES.length];
-      const pre = BLADE_PREFIXES[(i * 7) % BLADE_PREFIXES.length];
-      const suf = BLADE_SUFFIXES[(i * 5) % BLADE_SUFFIXES.length];
-      const mod = (i % 9) + 1;
+      const pal = pickRandom(PALETTES);
+      const pre = pickRandom(BLADE_PREFIXES);
+      const suf = pickRandom(BLADE_SUFFIXES);
+      const tag = randInt(10, 999);
 
-      const atk = (type === 'attack' ? 15 : type === 'balance' ? 12 : 9) + bonus + (i % 5);
-      const def = (type === 'defense' ? 16 : type === 'balance' ? 12 : 10) + bonus + ((i + 2) % 5);
-      const sta = (type === 'stamina' ? 17 : type === 'balance' ? 13 : 11) + bonus + ((i + 4) % 5);
-      const burstRes = 16 + Math.floor(bonus * 0.7) + (i % 6);
+      const atk = (type === 'attack' ? 15 : type === 'balance' ? 12 : 9) + bonus + randInt(0, 5);
+      const def = (type === 'defense' ? 16 : type === 'balance' ? 12 : 10) + bonus + randInt(0, 5);
+      const sta = (type === 'stamina' ? 17 : type === 'balance' ? 13 : 11) + bonus + randInt(0, 5);
+      const burstRes = 16 + Math.floor(bonus * 0.7) + randInt(0, 6);
 
       list.push({
         id: `b_gen_${String(i + 1).padStart(3, '0')}`,
-        name: `${pre}${suf} #${i + 1}`,
+        name: `${pre}${suf} #${tag}`,
         type,
         rarity,
-        price: rarityPrice(rarity, i),
+        price: rarityPrice(rarity),
         atk,
         def,
         sta,
         burstRes,
-        weight: Number((0.88 + ((i * 13) % 75) * 0.01).toFixed(2)),
-        balance: Number((0.64 + ((i * 11) % 32) * 0.01).toFixed(2)),
-        sharpness: Number((0.20 + ((i * 19) % 78) * 0.01).toFixed(2)),
-        speed: Number((0.95 + ((i * 7) % 95) * 0.01).toFixed(2)),
+        weight: Number((randInt(88, 162) * 0.01).toFixed(2)),
+        balance: Number((randInt(64, 95) * 0.01).toFixed(2)),
+        sharpness: Number((randInt(20, 98) * 0.01).toFixed(2)),
+        speed: Number((randInt(95, 190) * 0.01).toFixed(2)),
         color: pal.color,
         accent: pal.accent,
-        bladeStyle: BLADE_STYLES[(i + mod) % BLADE_STYLES.length]
+        bladeStyle: pickRandom(BLADE_STYLES)
       });
     }
 
@@ -260,32 +268,33 @@
     ];
 
     for (let i = list.length; i < count; i++) {
-      const lugs = RATCHET_LUGS[i % RATCHET_LUGS.length];
-      const hCode = RATCHET_HEIGHTS[(i * 3) % RATCHET_HEIGHTS.length];
-      const type = TYPES[i % TYPES.length];
-      const rarity = pickRarity(i);
+      const lugs = pickRandom(RATCHET_LUGS);
+      const hCode = pickRandom(RATCHET_HEIGHTS);
+      const type = pickRandom(TYPES);
+      const rarity = pickRandomRarity();
       const bonus = rarityBonus(rarity);
-      const pal = PALETTES[i % PALETTES.length];
+      const pal = pickRandom(PALETTES);
+      const tag = randInt(10, 999);
 
-      const atk = (type === 'attack' ? 14 : type === 'balance' ? 11 : 9) + bonus + (i % 5);
-      const def = (type === 'defense' ? 15 : type === 'balance' ? 12 : 10) + bonus + ((i + 1) % 5);
-      const sta = (type === 'stamina' ? 16 : type === 'balance' ? 13 : 11) + bonus + ((i + 3) % 5);
-      const burstRes = 16 + Math.floor(bonus * 0.7) + (i % 6);
+      const atk = (type === 'attack' ? 14 : type === 'balance' ? 11 : 9) + bonus + randInt(0, 5);
+      const def = (type === 'defense' ? 15 : type === 'balance' ? 12 : 10) + bonus + randInt(0, 5);
+      const sta = (type === 'stamina' ? 16 : type === 'balance' ? 13 : 11) + bonus + randInt(0, 5);
+      const burstRes = 16 + Math.floor(bonus * 0.7) + randInt(0, 6);
 
       list.push({
         id: `r_gen_${String(i + 1).padStart(3, '0')}`,
-        name: `${lugs}-${hCode} (${lugs}爪#${i + 1})`,
+        name: `${lugs}-${hCode} (${lugs}爪#${tag})`,
         type,
         rarity,
-        price: rarityPrice(rarity, i),
+        price: rarityPrice(rarity),
         atk,
         def,
         sta,
         burstRes,
-        weight: Number((0.92 + ((i * 9) % 52) * 0.01).toFixed(2)),
-        balance: Number((0.65 + ((i * 7) % 31) * 0.01).toFixed(2)),
+        weight: Number((randInt(92, 144) * 0.01).toFixed(2)),
+        balance: Number((randInt(65, 95) * 0.01).toFixed(2)),
         height: Number((0.18 + (hCode / 80) * 0.16).toFixed(2)),
-        radius: Number((0.50 + ((i * 5) % 14) * 0.01).toFixed(2)),
+        radius: Number((randInt(50, 64) * 0.01).toFixed(2)),
         lugs,
         color: pal.color
       });
@@ -375,43 +384,44 @@
     ];
 
     for (let i = list.length; i < count; i++) {
-      const code = BIT_CODES[i % BIT_CODES.length];
-      const bName = BIT_NAMES[i % BIT_NAMES.length];
-      const type = TYPES[i % TYPES.length];
-      const rarity = pickRarity(i);
+      const code = pickRandom(BIT_CODES);
+      const bName = pickRandom(BIT_NAMES);
+      const type = pickRandom(TYPES);
+      const rarity = pickRandomRarity();
       const bonus = rarityBonus(rarity);
-      const pal = PALETTES[i % PALETTES.length];
+      const pal = pickRandom(PALETTES);
+      const tag = randInt(10, 999);
 
-      const atk = (type === 'attack' ? 15 : type === 'balance' ? 12 : 9) + bonus + (i % 5);
-      const def = (type === 'defense' ? 16 : type === 'balance' ? 12 : 10) + bonus + ((i + 2) % 5);
-      const sta = (type === 'stamina' ? 17 : type === 'balance' ? 13 : 11) + bonus + ((i + 1) % 5);
-      const burstRes = 17 + Math.floor(bonus * 0.65) + (i % 5);
+      const atk = (type === 'attack' ? 15 : type === 'balance' ? 12 : 9) + bonus + randInt(0, 5);
+      const def = (type === 'defense' ? 16 : type === 'balance' ? 12 : 10) + bonus + randInt(0, 5);
+      const sta = (type === 'stamina' ? 17 : type === 'balance' ? 13 : 11) + bonus + randInt(0, 5);
+      const burstRes = 17 + Math.floor(bonus * 0.65) + randInt(0, 5);
 
       list.push({
         id: `t_gen_${String(i + 1).padStart(3, '0')}`,
-        name: `${code}-${i + 1} (${bName}軸)`,
+        name: `${code}-${tag} (${bName}軸)`,
         type,
         rarity,
-        price: rarityPrice(rarity, i),
+        price: rarityPrice(rarity),
         atk,
         def,
         sta,
         burstRes,
-        weight: Number((0.90 + ((i * 6) % 42) * 0.01).toFixed(2)),
-        balance: Number((0.72 + ((i * 5) % 24) * 0.01).toFixed(2)),
-        sharpness: Number((0.15 + ((i * 11) % 75) * 0.01).toFixed(2)),
-        speed: Number((1.00 + ((i * 8) % 95) * 0.01).toFixed(2)),
-        gearBoost: Number((1.25 + ((i * 9) % 110) * 0.01).toFixed(2)),
-        friction: Number((0.005 + ((i * 3) % 12) * 0.001).toFixed(3)),
+        weight: Number((randInt(90, 132) * 0.01).toFixed(2)),
+        balance: Number((randInt(72, 95) * 0.01).toFixed(2)),
+        sharpness: Number((randInt(15, 90) * 0.01).toFixed(2)),
+        speed: Number((randInt(100, 195) * 0.01).toFixed(2)),
+        gearBoost: Number((randInt(125, 235) * 0.01).toFixed(2)),
+        friction: Number((randInt(5, 16) * 0.001).toFixed(3)),
         color: pal.color,
-        tipType: TIP_TYPES[i % TIP_TYPES.length]
+        tipType: pickRandom(TIP_TYPES)
       });
     }
 
     return list.slice(0, count);
   }
 
-  function makeLaunchers(count = 300) {
+  function makeLaunchers(count = 50) {
     const list = [
       {
         id: 'l_std_winder',
@@ -506,25 +516,26 @@
     ];
 
     for (let i = list.length; i < count; i++) {
-      const pre = LAUNCHER_PREFIXES[i % LAUNCHER_PREFIXES.length];
-      const type = TYPES[i % TYPES.length];
-      const rarity = pickRarity(i);
-      const pal = PALETTES[i % PALETTES.length];
-      const lv = Math.floor(i / LAUNCHER_PREFIXES.length) + 1;
+      const pre = pickRandom(LAUNCHER_PREFIXES);
+      const type = pickRandom(TYPES);
+      const rarity = pickRandomRarity();
+      const pal = pickRandom(PALETTES);
+      const lv = randInt(1, 20);
+      const tag = randInt(10, 999);
 
       list.push({
         id: `l_gen_${String(i + 1).padStart(3, '0')}`,
-        name: `${pre}Mk-${lv} (#${i + 1})`,
+        name: `${pre}Mk-${lv} (#${tag})`,
         type,
         rarity,
-        price: rarityPrice(rarity, i),
-        desc: `${rarity}ランクの${pre}モデル（#${i + 1}）。`,
-        launchSpeedMult: Number((0.94 + ((i * 7) % 36) * 0.01).toFixed(2)),
-        spinPowerMult: Number((0.92 + ((i * 11) % 40) * 0.01).toFixed(2)),
-        stabilityBonus: Number((-0.05 + ((i * 5) % 30) * 0.01).toFixed(2)),
-        critBonus: Number((0.01 + ((i * 3) % 18) * 0.01).toFixed(2)),
+        price: rarityPrice(rarity),
+        desc: `${rarity}ランクの${pre}モデル（#${tag}）。`,
+        launchSpeedMult: Number((randInt(94, 130) * 0.01).toFixed(2)),
+        spinPowerMult: Number((randInt(92, 132) * 0.01).toFixed(2)),
+        stabilityBonus: Number((randInt(-5, 25) * 0.01).toFixed(2)),
+        critBonus: Number((randInt(1, 18) * 0.01).toFixed(2)),
         color: pal.color,
-        style: LAUNCHER_STYLES[i % LAUNCHER_STYLES.length],
+        style: pickRandom(LAUNCHER_STYLES),
         unlocked: false
       });
     }
@@ -536,6 +547,6 @@
     blade: makeBlades(300),
     ratchet: makeRatchets(300),
     bit: makeBits(300),
-    launcher: makeLaunchers(300)
+    launcher: makeLaunchers(50)
   };
 })();
