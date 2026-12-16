@@ -1,1071 +1,541 @@
 /* =========================================================================
-   BUYBLADE - 第一段階 パーツデータベース (parts-db.js)
-   ブレード: 20種 / ラチェット: 16種 / ビット: 16種 / ランチャー: 6種
+   BUYBLADE - 拡張パーツデータベース (parts-db.js)
+   ブレード: 300種 / ラチェット: 300種 / ビット: 300種 / ランチャー: 300種
    ========================================================================= */
 
-window.PARTS_DB = {
-  blade: [
-    // --- 初期 / Nランク ---
-    {
-      id: 'b_proto',
-      name: 'プロトセイバー',
-      type: 'balance',
-      rarity: 'N',
-      price: 0,
-      atk: 12,
-      def: 13,
-      sta: 14,
-      burstRes: 18,
-      weight: 1.0,
-      balance: 0.82,
-      sharpness: 0.45,
-      speed: 1.25,
-      color: 0x0ea5e9,
-      accent: 0x7dd3fc,
-      bladeStyle: 'twin_slash'
-    },
-    {
-      id: 'b_iron_edge',
-      name: 'アイアンエッジ',
-      type: 'attack',
-      rarity: 'N',
-      price: 180,
-      atk: 15,
-      def: 10,
-      sta: 12,
-      burstRes: 16,
-      weight: 1.05,
-      balance: 0.68,
-      sharpness: 0.72,
-      speed: 1.45,
-      color: 0xea580c,
-      accent: 0xfdba74,
-      bladeStyle: 'twin_slash'
-    },
-    {
-      id: 'b_guard_disc',
-      name: 'ガードディスク',
-      type: 'defense',
-      rarity: 'N',
-      price: 180,
-      atk: 9,
-      def: 17,
-      sta: 13,
-      burstRes: 20,
-      weight: 1.25,
-      balance: 0.88,
-      sharpness: 0.30,
-      speed: 1.05,
-      color: 0x2563eb,
-      accent: 0x93c5fd,
-      bladeStyle: 'shield_wall'
-    },
-    {
-      id: 'b_wind_ring',
-      name: 'ウインドリング',
-      type: 'stamina',
-      rarity: 'N',
-      price: 180,
-      atk: 9,
-      def: 12,
-      sta: 18,
-      burstRes: 18,
-      weight: 0.92,
-      balance: 0.90,
-      sharpness: 0.35,
-      speed: 1.30,
-      color: 0x16a34a,
-      accent: 0x86efac,
-      bladeStyle: 'aero_ring'
-    },
+(function () {
+  const TYPES = ['attack', 'defense', 'stamina', 'balance'];
+  const RARITIES = ['N', 'R', 'SR', 'SSR', 'UR'];
+  const PALETTES = [
+    { color: 0x0ea5e9, accent: 0x7dd3fc },
+    { color: 0xea580c, accent: 0xfdba74 },
+    { color: 0x2563eb, accent: 0x93c5fd },
+    { color: 0x16a34a, accent: 0x86efac },
+    { color: 0xdc2626, accent: 0xfbbf24 },
+    { color: 0xca8a04, accent: 0xfef08a },
+    { color: 0x0284c7, accent: 0xbae6fd },
+    { color: 0xbe123c, accent: 0xfda4af },
+    { color: 0x7c3aed, accent: 0xddd6fe },
+    { color: 0x0d9488, accent: 0x99f6e4 },
+    { color: 0x334155, accent: 0xcbd5e1 },
+    { color: 0xd97706, accent: 0xfde68a }
+  ];
 
-    // --- アタック系 (R / SR / SSR) ---
-    {
-      id: 'b_ignis',
-      name: 'イグニスファング',
-      type: 'attack',
-      rarity: 'R',
-      price: 300,
-      atk: 17,
-      def: 11,
-      sta: 12,
-      burstRes: 17,
-      weight: 1.10,
-      balance: 0.70,
-      sharpness: 0.82,
-      speed: 1.55,
-      color: 0xdc2626,
-      accent: 0xfbbf24,
-      bladeStyle: 'fang_4'
-    },
-    {
-      id: 'b_volt_claw',
-      name: 'ボルトクロウ',
-      type: 'attack',
-      rarity: 'R',
-      price: 360,
-      atk: 18,
-      def: 10,
-      sta: 14,
-      burstRes: 17,
-      weight: 1.02,
-      balance: 0.72,
-      sharpness: 0.78,
-      speed: 1.65,
-      color: 0xca8a04,
-      accent: 0xfef08a,
-      bladeStyle: 'brave_3'
-    },
-    {
-      id: 'b_dranbrave',
-      name: 'ドランブレイブ',
-      type: 'attack',
-      rarity: 'SR',
-      price: 750,
-      atk: 20,
-      def: 12,
-      sta: 13,
-      burstRes: 19,
-      weight: 1.18,
-      balance: 0.75,
-      sharpness: 0.88,
-      speed: 1.72,
-      color: 0x0284c7,
-      accent: 0xbae6fd,
-      bladeStyle: 'brave_3'
-    },
-    {
-      id: 'b_crimson_rex',
-      name: 'クリムゾンレックス',
-      type: 'attack',
-      rarity: 'SR',
-      price: 820,
-      atk: 21,
-      def: 11,
-      sta: 12,
-      burstRes: 18,
-      weight: 1.26,
-      balance: 0.66,
-      sharpness: 0.92,
-      speed: 1.68,
-      color: 0xbe123c,
-      accent: 0xfda4af,
-      bladeStyle: 'fang_4'
-    },
-    {
-      id: 'b_thunder_horn',
-      name: 'サンダーホーン',
-      type: 'attack',
-      rarity: 'R',
-      price: 390,
-      atk: 17,
-      def: 12,
-      sta: 13,
-      burstRes: 18,
-      weight: 1.14,
-      balance: 0.74,
-      sharpness: 0.85,
-      speed: 1.50,
-      color: 0xd97706,
-      accent: 0xfde68a,
-      bladeStyle: 'twin_slash'
-    },
-    {
-      id: 'b_gran_fang',
-      name: 'グランファング',
-      type: 'attack',
-      rarity: 'SSR',
-      price: 1350,
-      atk: 24,
-      def: 13,
-      sta: 14,
-      burstRes: 21,
-      weight: 1.32,
-      balance: 0.77,
-      sharpness: 0.96,
-      speed: 1.80,
-      color: 0xb91c1c,
-      accent: 0xfef08a,
-      bladeStyle: 'fang_4'
-    },
+  const BLADE_PREFIXES = [
+    'ブレイブ', 'ファング', 'イージス', 'クロノス', 'ヴァルキリー', 'ヘルズ',
+    'ドラグーン', 'タイタン', 'ゼファー', 'ヴォルト', 'クリムゾン', 'フォートレス',
+    'アビス', 'ソラリス', 'ルミナス', 'ブリッツ', 'グラビティ', 'フェニックス',
+    'サイクロン', 'ミラージュ', 'メテオ', 'カオス', 'レジェンド', 'エクリプス'
+  ];
+  const BLADE_SUFFIXES = [
+    'エッジ', 'ウィング', 'シールド', 'スラッシュ', 'クラッシャー', 'コア',
+    'リング', 'ホーン', 'クロウ', 'ブレイカー', 'スピア', 'ノヴァ',
+    'テイル', 'ガード', 'ストライカー', 'ダイバー'
+  ];
+  const BLADE_STYLES = ['twin_slash', 'shield_wall', 'aero_ring', 'fang_4', 'brave_3', 'dragon_6', 'scythe_ring'];
 
-    // --- ディフェンス系 (R / SR / SSR) ---
-    {
-      id: 'b_aegis',
-      name: 'イージスシールド',
-      type: 'defense',
-      rarity: 'R',
-      price: 300,
-      atk: 10,
-      def: 19,
-      sta: 15,
-      burstRes: 22,
-      weight: 1.34,
-      balance: 0.90,
-      sharpness: 0.35,
-      speed: 1.05,
-      color: 0x1d4ed8,
-      accent: 0x93c5fd,
-      bladeStyle: 'shield_wall'
-    },
-    {
-      id: 'b_stone_golem',
-      name: 'ストーンスフィア',
-      type: 'defense',
-      rarity: 'R',
-      price: 340,
-      atk: 11,
-      def: 18,
-      sta: 14,
-      burstRes: 21,
-      weight: 1.38,
-      balance: 0.87,
-      sharpness: 0.40,
-      speed: 1.00,
-      color: 0x78350f,
-      accent: 0xfcd34d,
-      bladeStyle: 'shield_wall'
-    },
-    {
-      id: 'b_titan_bastion',
-      name: 'タイタンバスチオン',
-      type: 'defense',
-      rarity: 'SR',
-      price: 780,
-      atk: 12,
-      def: 22,
-      sta: 15,
-      burstRes: 24,
-      weight: 1.48,
-      balance: 0.92,
-      sharpness: 0.42,
-      speed: 0.98,
-      color: 0x334155,
-      accent: 0xcbd5e1,
-      bladeStyle: 'shield_wall'
-    },
-    {
-      id: 'b_fortress_shell',
-      name: 'フォートレスシェル',
-      type: 'defense',
-      rarity: 'SSR',
-      price: 1300,
-      atk: 13,
-      def: 25,
-      sta: 16,
-      burstRes: 26,
-      weight: 1.56,
-      balance: 0.94,
-      sharpness: 0.48,
-      speed: 0.95,
-      color: 0x1e3a8a,
-      accent: 0xbfdbfe,
-      bladeStyle: 'shield_wall'
-    },
+  const RATCHET_LUGS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
+  const RATCHET_HEIGHTS = [18, 20, 24, 28, 30, 35, 40, 45, 50, 60, 70, 80];
 
-    // --- スタミナ系 (R / SR / SSR) ---
-    {
-      id: 'b_chrono',
-      name: 'クロノスウイング',
-      type: 'stamina',
-      rarity: 'R',
-      price: 350,
-      atk: 10,
-      def: 13,
-      sta: 21,
-      burstRes: 19,
-      weight: 0.95,
-      balance: 0.91,
-      sharpness: 0.40,
-      speed: 1.35,
-      color: 0x059669,
-      accent: 0x6ee7b7,
-      bladeStyle: 'aero_ring'
-    },
-    {
-      id: 'b_orbit_glide',
-      name: 'オービットグライド',
-      type: 'stamina',
-      rarity: 'R',
-      price: 360,
-      atk: 10,
-      def: 12,
-      sta: 20,
-      burstRes: 19,
-      weight: 0.90,
-      balance: 0.93,
-      sharpness: 0.35,
-      speed: 1.40,
-      color: 0x0891b2,
-      accent: 0x67e8f9,
-      bladeStyle: 'aero_ring'
-    },
-    {
-      id: 'b_zephyr_halo',
-      name: 'ゼファーヘイロー',
-      type: 'stamina',
-      rarity: 'SR',
-      price: 760,
-      atk: 11,
-      def: 14,
-      sta: 23,
-      burstRes: 21,
-      weight: 0.94,
-      balance: 0.95,
-      sharpness: 0.42,
-      speed: 1.42,
-      color: 0x047857,
-      accent: 0xa7f3d0,
-      bladeStyle: 'aero_ring'
-    },
+  const BIT_CODES = ['F', 'R', 'LF', 'GF', 'A', 'N', 'HN', 'DB', 'B', 'O', 'GB', 'T', 'P', 'BF', 'BS', 'BO'];
+  const BIT_NAMES = [
+    'フラット', 'ラッシュ', 'ローフラット', 'ギヤフラット', 'アクセル', 'ニードル',
+    'ハイニードル', 'ディスクボール', 'ボール', 'オーブ', 'ギヤボール', 'テーパー',
+    'ポイント', 'バランスフラット', 'スパイク', 'オーブエッジ'
+  ];
+  const TIP_TYPES = ['flat', 'taper', 'needle', 'ball', 'rush', 'gear_flat'];
 
-    // --- バランス系 (R / SR / SSR) ---
-    {
-      id: 'b_valkyrie_hybrid',
-      name: 'ヴァルキリークロス',
-      type: 'balance',
-      rarity: 'R',
-      price: 420,
-      atk: 15,
-      def: 14,
-      sta: 16,
-      burstRes: 19,
-      weight: 1.12,
-      balance: 0.86,
-      sharpness: 0.65,
-      speed: 1.45,
-      color: 0x4f46e5,
-      accent: 0xc7d2fe,
-      bladeStyle: 'dragon_6'
-    },
-    {
-      id: 'b_hells',
-      name: 'ヘルズサイズ',
-      type: 'balance',
-      rarity: 'R',
-      price: 450,
-      atk: 16,
-      def: 15,
-      sta: 17,
-      burstRes: 20,
-      weight: 1.16,
-      balance: 0.85,
-      sharpness: 0.75,
-      speed: 1.48,
-      color: 0xdc2626,
-      accent: 0xfca5a5,
-      bladeStyle: 'scythe_ring'
-    },
-    {
-      id: 'b_omega',
-      name: 'オメガドラグーン',
-      type: 'balance',
-      rarity: 'SSR',
-      price: 1400,
-      atk: 21,
-      def: 20,
-      sta: 21,
-      burstRes: 24,
-      weight: 1.30,
-      balance: 0.91,
-      sharpness: 0.84,
-      speed: 1.62,
-      color: 0xd97706,
-      accent: 0xfef08a,
-      bladeStyle: 'dragon_6'
+  const LAUNCHER_PREFIXES = [
+    'ワインダー', 'シューター', 'ストリング', 'ギヤ', 'グリップ', 'クランク',
+    'パルス', 'ターボ', 'マグナム', 'ゼロ', 'ハイパー', 'ソニック'
+  ];
+  const LAUNCHER_STYLES = ['winder', 'light', 'string', 'gear', 'grip', 'crank'];
+
+  function pickRarity(index) {
+    if (index < 60) return 'N';
+    if (index < 135) return 'R';
+    if (index < 205) return 'SR';
+    if (index < 265) return 'SSR';
+    return 'UR';
+  }
+
+  function rarityBonus(rarity) {
+    switch (rarity) {
+      case 'UR': return 14;
+      case 'SSR': return 10;
+      case 'SR': return 6;
+      case 'R': return 3;
+      default: return 0;
     }
-  ],
+  }
 
-  ratchet: [
-    // --- 初期 / Nランク ---
-    {
-      id: 'r_360',
-      name: '3-60 (3爪低重心)',
-      type: 'balance',
-      rarity: 'N',
-      price: 0,
-      atk: 11,
-      def: 12,
-      sta: 14,
-      burstRes: 19,
-      weight: 1.0,
-      balance: 0.85,
-      height: 0.20,
-      radius: 0.56,
-      lugs: 3,
-      color: 0x64748b
-    },
-    {
-      id: 'r_260',
-      name: '2-60 (2爪アタック低)',
-      type: 'attack',
-      rarity: 'N',
-      price: 160,
-      atk: 14,
-      def: 10,
-      sta: 12,
-      burstRes: 16,
-      weight: 0.98,
-      balance: 0.72,
-      height: 0.19,
-      radius: 0.55,
-      lugs: 2,
-      color: 0xef4444
-    },
-    {
-      id: 'r_470',
-      name: '4-70 (4爪ミドル)',
-      type: 'balance',
-      rarity: 'N',
-      price: 170,
-      atk: 11,
-      def: 13,
-      sta: 14,
-      burstRes: 18,
-      weight: 1.04,
-      balance: 0.84,
-      height: 0.24,
-      radius: 0.56,
-      lugs: 4,
-      color: 0x0284c7
-    },
-    {
-      id: 'r_560',
-      name: '5-60 (5爪ヘビー低)',
-      type: 'defense',
-      rarity: 'N',
-      price: 180,
-      atk: 10,
-      def: 16,
-      sta: 13,
-      burstRes: 20,
-      weight: 1.15,
-      balance: 0.88,
-      height: 0.20,
-      radius: 0.59,
-      lugs: 5,
-      color: 0x2563eb
-    },
+  function rarityPrice(rarity, index) {
+    const base = { N: 150, R: 320, SR: 680, SSR: 1250, UR: 2200 }[rarity] || 150;
+    return base + ((index * 17) % 240);
+  }
 
-    // --- アタック系 ---
-    {
-      id: 'r_480',
-      name: '4-80 (4爪ハイト)',
-      type: 'attack',
-      rarity: 'R',
-      price: 250,
-      atk: 15,
-      def: 11,
-      sta: 12,
-      burstRes: 16,
-      weight: 1.08,
-      balance: 0.76,
-      height: 0.30,
-      radius: 0.52,
-      lugs: 4,
-      color: 0xea580c
-    },
-    {
-      id: 'r_380',
-      name: '3-80 (3爪ハイアタック)',
-      type: 'attack',
-      rarity: 'R',
-      price: 270,
-      atk: 16,
-      def: 10,
-      sta: 12,
-      burstRes: 16,
-      weight: 1.06,
-      balance: 0.74,
-      height: 0.31,
-      radius: 0.53,
-      lugs: 3,
-      color: 0xdc2626
-    },
-    {
-      id: 'r_160',
-      name: '1-60 (偏心バースト狙い)',
-      type: 'attack',
-      rarity: 'SR',
-      price: 620,
-      atk: 18,
-      def: 11,
-      sta: 13,
-      burstRes: 18,
-      weight: 1.12,
-      balance: 0.65,
-      height: 0.19,
-      radius: 0.58,
-      lugs: 2,
-      color: 0xe11d48
-    },
-    {
-      id: 'r_270',
-      name: '2-70 (2爪ミドル強襲)',
-      type: 'attack',
-      rarity: 'R',
-      price: 260,
-      atk: 15,
-      def: 11,
-      sta: 13,
-      burstRes: 17,
-      weight: 1.02,
-      balance: 0.73,
-      height: 0.24,
-      radius: 0.55,
-      lugs: 2,
-      color: 0xb91c1c
-    },
+  function makeBlades(count = 300) {
+    const list = [
+      {
+        id: 'b_proto',
+        name: 'プロトセイバー',
+        type: 'balance',
+        rarity: 'N',
+        price: 0,
+        atk: 12,
+        def: 13,
+        sta: 14,
+        burstRes: 18,
+        weight: 1.0,
+        balance: 0.82,
+        sharpness: 0.45,
+        speed: 1.25,
+        color: 0x0ea5e9,
+        accent: 0x7dd3fc,
+        bladeStyle: 'twin_slash'
+      },
+      {
+        id: 'b_iron_edge',
+        name: 'アイアンエッジ',
+        type: 'attack',
+        rarity: 'N',
+        price: 180,
+        atk: 15,
+        def: 10,
+        sta: 12,
+        burstRes: 16,
+        weight: 1.05,
+        balance: 0.68,
+        sharpness: 0.72,
+        speed: 1.45,
+        color: 0xea580c,
+        accent: 0xfdba74,
+        bladeStyle: 'twin_slash'
+      },
+      {
+        id: 'b_guard_disc',
+        name: 'ガードディスク',
+        type: 'defense',
+        rarity: 'N',
+        price: 180,
+        atk: 9,
+        def: 17,
+        sta: 13,
+        burstRes: 20,
+        weight: 1.25,
+        balance: 0.88,
+        sharpness: 0.30,
+        speed: 1.05,
+        color: 0x2563eb,
+        accent: 0x93c5fd,
+        bladeStyle: 'shield_wall'
+      },
+      {
+        id: 'b_wind_ring',
+        name: 'ウインドリング',
+        type: 'stamina',
+        rarity: 'N',
+        price: 180,
+        atk: 9,
+        def: 12,
+        sta: 18,
+        burstRes: 18,
+        weight: 0.92,
+        balance: 0.90,
+        sharpness: 0.35,
+        speed: 1.30,
+        color: 0x16a34a,
+        accent: 0x86efac,
+        bladeStyle: 'aero_ring'
+      }
+    ];
 
-    // --- ディフェンス系 ---
-    {
-      id: 'r_580',
-      name: '5-80 (5爪ハイガード)',
-      type: 'defense',
-      rarity: 'R',
-      price: 260,
-      atk: 10,
-      def: 18,
-      sta: 13,
-      burstRes: 20,
-      weight: 1.22,
-      balance: 0.87,
-      height: 0.29,
-      radius: 0.58,
-      lugs: 5,
-      color: 0x1d4ed8
-    },
-    {
-      id: 'r_760',
-      name: '7-60 (7爪重装低重心)',
-      type: 'defense',
-      rarity: 'SR',
-      price: 640,
-      atk: 11,
-      def: 21,
-      sta: 14,
-      burstRes: 23,
-      weight: 1.36,
-      balance: 0.92,
-      height: 0.20,
-      radius: 0.61,
-      lugs: 7,
-      color: 0x334155
-    },
-    {
-      id: 'r_770',
-      name: '7-70 (7爪重装ミドル)',
-      type: 'defense',
-      rarity: 'SR',
-      price: 660,
-      atk: 12,
-      def: 20,
-      sta: 14,
-      burstRes: 22,
-      weight: 1.34,
-      balance: 0.90,
-      height: 0.25,
-      radius: 0.60,
-      lugs: 7,
-      color: 0x1e293b
-    },
+    for (let i = list.length; i < count; i++) {
+      const type = TYPES[i % TYPES.length];
+      const rarity = pickRarity(i);
+      const bonus = rarityBonus(rarity);
+      const pal = PALETTES[i % PALETTES.length];
+      const pre = BLADE_PREFIXES[(i * 7) % BLADE_PREFIXES.length];
+      const suf = BLADE_SUFFIXES[(i * 5) % BLADE_SUFFIXES.length];
+      const mod = (i % 9) + 1;
 
-    // --- スタミナ系 ---
-    {
-      id: 'r_960',
-      name: '9-60 (9連スムース)',
-      type: 'stamina',
-      rarity: 'R',
-      price: 300,
-      atk: 9,
-      def: 14,
-      sta: 21,
-      burstRes: 22,
-      weight: 1.05,
-      balance: 0.94,
-      height: 0.20,
-      radius: 0.58,
-      lugs: 9,
-      color: 0x059669
-    },
-    {
-      id: 'r_870',
-      name: '8-70 (8連スタミナ)',
-      type: 'stamina',
-      rarity: 'R',
-      price: 310,
-      atk: 9,
-      def: 13,
-      sta: 20,
-      burstRes: 21,
-      weight: 1.04,
-      balance: 0.92,
-      height: 0.24,
-      radius: 0.57,
-      lugs: 8,
-      color: 0x0d9488
-    },
-    {
-      id: 'r_970',
-      name: '9-70 (9連ロングラン)',
-      type: 'stamina',
-      rarity: 'SR',
-      price: 630,
-      atk: 10,
-      def: 15,
-      sta: 22,
-      burstRes: 23,
-      weight: 1.08,
-      balance: 0.95,
-      height: 0.24,
-      radius: 0.58,
-      lugs: 9,
-      color: 0x047857
-    },
+      const atk = (type === 'attack' ? 15 : type === 'balance' ? 12 : 9) + bonus + (i % 5);
+      const def = (type === 'defense' ? 16 : type === 'balance' ? 12 : 10) + bonus + ((i + 2) % 5);
+      const sta = (type === 'stamina' ? 17 : type === 'balance' ? 13 : 11) + bonus + ((i + 4) % 5);
+      const burstRes = 16 + Math.floor(bonus * 0.7) + (i % 6);
 
-    // --- バランス系 ---
-    {
-      id: 'r_460',
-      name: '4-60 (4爪バランス)',
-      type: 'balance',
-      rarity: 'R',
-      price: 280,
-      atk: 13,
-      def: 14,
-      sta: 16,
-      burstRes: 20,
-      weight: 1.08,
-      balance: 0.89,
-      height: 0.20,
-      radius: 0.57,
-      lugs: 4,
-      color: 0x991b1b
-    },
-    {
-      id: 'r_670',
-      name: '6-70 (6爪オールラウンド)',
-      type: 'balance',
-      rarity: 'SR',
-      price: 650,
-      atk: 15,
-      def: 16,
-      sta: 17,
-      burstRes: 22,
-      weight: 1.16,
-      balance: 0.91,
-      height: 0.24,
-      radius: 0.58,
-      lugs: 6,
-      color: 0x7c3aed
+      list.push({
+        id: `b_gen_${String(i + 1).padStart(3, '0')}`,
+        name: `${pre}${suf} #${i + 1}`,
+        type,
+        rarity,
+        price: rarityPrice(rarity, i),
+        atk,
+        def,
+        sta,
+        burstRes,
+        weight: Number((0.88 + ((i * 13) % 75) * 0.01).toFixed(2)),
+        balance: Number((0.64 + ((i * 11) % 32) * 0.01).toFixed(2)),
+        sharpness: Number((0.20 + ((i * 19) % 78) * 0.01).toFixed(2)),
+        speed: Number((0.95 + ((i * 7) % 95) * 0.01).toFixed(2)),
+        color: pal.color,
+        accent: pal.accent,
+        bladeStyle: BLADE_STYLES[(i + mod) % BLADE_STYLES.length]
+      });
     }
-  ],
 
-  bit: [
-    // --- 初期 / Nランク ---
-    {
-      id: 't_flat',
-      name: 'F (太フラット軸)',
-      type: 'attack',
-      rarity: 'N',
-      price: 0,
-      atk: 14,
-      def: 10,
-      sta: 12,
-      burstRes: 18,
-      weight: 1.0,
-      balance: 0.78,
-      sharpness: 0.40,
-      speed: 1.55,
-      gearBoost: 1.80,
-      friction: 0.014,
-      color: 0x0284c7,
-      tipType: 'flat'
-    },
-    {
-      id: 't_normal_bal',
-      name: 'BF (バランスフラット軸)',
-      type: 'balance',
-      rarity: 'N',
-      price: 160,
-      atk: 12,
-      def: 12,
-      sta: 14,
-      burstRes: 18,
-      weight: 1.02,
-      balance: 0.86,
-      sharpness: 0.45,
-      speed: 1.38,
-      gearBoost: 1.65,
-      friction: 0.011,
-      color: 0x7c3aed,
-      tipType: 'taper'
-    },
-    {
-      id: 't_basic_def',
-      name: 'BS (ベーシックスパイク)',
-      type: 'defense',
-      rarity: 'N',
-      price: 160,
-      atk: 9,
-      def: 16,
-      sta: 14,
-      burstRes: 19,
-      weight: 1.12,
-      balance: 0.88,
-      sharpness: 0.70,
-      speed: 1.10,
-      gearBoost: 1.40,
-      friction: 0.009,
-      color: 0x4f46e5,
-      tipType: 'needle'
-    },
-    {
-      id: 't_basic_sta',
-      name: 'BO (ベーシックオーブ)',
-      type: 'stamina',
-      rarity: 'N',
-      price: 160,
-      atk: 9,
-      def: 12,
-      sta: 18,
-      burstRes: 18,
-      weight: 0.95,
-      balance: 0.90,
-      sharpness: 0.20,
-      speed: 1.15,
-      gearBoost: 1.45,
-      friction: 0.006,
-      color: 0x16a34a,
-      tipType: 'ball'
-    },
+    return list.slice(0, count);
+  }
 
-    // --- アタック系 ---
-    {
-      id: 't_rush',
-      name: 'R (細ラッシュ軸)',
-      type: 'attack',
-      rarity: 'R',
-      price: 350,
-      atk: 16,
-      def: 11,
-      sta: 13,
-      burstRes: 19,
-      weight: 1.0,
-      balance: 0.76,
-      sharpness: 0.55,
-      speed: 1.68,
-      gearBoost: 1.95,
-      friction: 0.013,
-      color: 0xe11d48,
-      tipType: 'rush'
-    },
-    {
-      id: 't_lf',
-      name: 'LF (ローフラット軸)',
-      type: 'attack',
-      rarity: 'R',
-      price: 360,
-      atk: 17,
-      def: 12,
-      sta: 12,
-      burstRes: 19,
-      weight: 1.06,
-      balance: 0.80,
-      sharpness: 0.50,
-      speed: 1.74,
-      gearBoost: 2.05,
-      friction: 0.015,
-      color: 0xea580c,
-      tipType: 'flat'
-    },
-    {
-      id: 't_gear',
-      name: 'GF (ギヤフラット軸)',
-      type: 'attack',
-      rarity: 'SR',
-      price: 700,
-      atk: 19,
-      def: 10,
-      sta: 12,
-      burstRes: 20,
-      weight: 1.08,
-      balance: 0.74,
-      sharpness: 0.78,
-      speed: 1.88,
-      gearBoost: 2.30,
-      friction: 0.014,
-      color: 0xca8a04,
-      tipType: 'gear_flat'
-    },
-    {
-      id: 't_accel',
-      name: 'A (アクセル軸)',
-      type: 'attack',
-      rarity: 'SR',
-      price: 740,
-      atk: 18,
-      def: 11,
-      sta: 14,
-      burstRes: 19,
-      weight: 1.04,
-      balance: 0.79,
-      sharpness: 0.65,
-      speed: 1.92,
-      gearBoost: 2.15,
-      friction: 0.012,
-      color: 0xdc2626,
-      tipType: 'rush'
-    },
+  function makeRatchets(count = 300) {
+    const list = [
+      {
+        id: 'r_360',
+        name: '3-60 (3爪低重心)',
+        type: 'balance',
+        rarity: 'N',
+        price: 0,
+        atk: 11,
+        def: 12,
+        sta: 14,
+        burstRes: 19,
+        weight: 1.0,
+        balance: 0.85,
+        height: 0.20,
+        radius: 0.56,
+        lugs: 3,
+        color: 0x64748b
+      },
+      {
+        id: 'r_260',
+        name: '2-60 (2爪アタック低)',
+        type: 'attack',
+        rarity: 'N',
+        price: 160,
+        atk: 14,
+        def: 10,
+        sta: 12,
+        burstRes: 16,
+        weight: 0.98,
+        balance: 0.72,
+        height: 0.19,
+        radius: 0.55,
+        lugs: 2,
+        color: 0xef4444
+      },
+      {
+        id: 'r_470',
+        name: '4-70 (4爪ミドル)',
+        type: 'balance',
+        rarity: 'N',
+        price: 170,
+        atk: 11,
+        def: 13,
+        sta: 14,
+        burstRes: 18,
+        weight: 1.04,
+        balance: 0.84,
+        height: 0.24,
+        radius: 0.56,
+        lugs: 4,
+        color: 0x0284c7
+      },
+      {
+        id: 'r_560',
+        name: '5-60 (5爪ヘビー低)',
+        type: 'defense',
+        rarity: 'N',
+        price: 180,
+        atk: 10,
+        def: 16,
+        sta: 13,
+        burstRes: 20,
+        weight: 1.15,
+        balance: 0.88,
+        height: 0.20,
+        radius: 0.59,
+        lugs: 5,
+        color: 0x2563eb
+      }
+    ];
 
-    // --- ディフェンス系 ---
-    {
-      id: 't_needle',
-      name: 'N (鋭ニードル軸)',
-      type: 'defense',
-      rarity: 'R',
-      price: 250,
-      atk: 9,
-      def: 18,
-      sta: 16,
-      burstRes: 19,
-      weight: 1.14,
-      balance: 0.89,
-      sharpness: 0.82,
-      speed: 1.05,
-      gearBoost: 1.35,
-      friction: 0.008,
-      color: 0x2563eb,
-      tipType: 'needle'
-    },
-    {
-      id: 't_hn',
-      name: 'HN (ハイニードル軸)',
-      type: 'defense',
-      rarity: 'R',
-      price: 280,
-      atk: 8,
-      def: 19,
-      sta: 17,
-      burstRes: 19,
-      weight: 1.16,
-      balance: 0.87,
-      sharpness: 0.86,
-      speed: 1.00,
-      gearBoost: 1.30,
-      friction: 0.007,
-      color: 0x1d4ed8,
-      tipType: 'needle'
-    },
-    {
-      id: 't_db',
-      name: 'DB (ディスクボール軸)',
-      type: 'defense',
-      rarity: 'SR',
-      price: 680,
-      atk: 10,
-      def: 21,
-      sta: 18,
-      burstRes: 22,
-      weight: 1.28,
-      balance: 0.93,
-      sharpness: 0.35,
-      speed: 1.10,
-      gearBoost: 1.50,
-      friction: 0.007,
-      color: 0x1e3a8a,
-      tipType: 'ball'
-    },
+    for (let i = list.length; i < count; i++) {
+      const lugs = RATCHET_LUGS[i % RATCHET_LUGS.length];
+      const hCode = RATCHET_HEIGHTS[(i * 3) % RATCHET_HEIGHTS.length];
+      const type = TYPES[i % TYPES.length];
+      const rarity = pickRarity(i);
+      const bonus = rarityBonus(rarity);
+      const pal = PALETTES[i % PALETTES.length];
 
-    // --- スタミナ系 ---
-    {
-      id: 't_ball',
-      name: 'B (丸ボール軸)',
-      type: 'stamina',
-      rarity: 'R',
-      price: 250,
-      atk: 9,
-      def: 13,
-      sta: 21,
-      burstRes: 18,
-      weight: 0.94,
-      balance: 0.92,
-      sharpness: 0.18,
-      speed: 1.15,
-      gearBoost: 1.45,
-      friction: 0.0055,
-      color: 0x059669,
-      tipType: 'ball'
-    },
-    {
-      id: 't_o',
-      name: 'O (オーブ軸)',
-      type: 'stamina',
-      rarity: 'R',
-      price: 300,
-      atk: 9,
-      def: 14,
-      sta: 22,
-      burstRes: 19,
-      weight: 0.96,
-      balance: 0.94,
-      sharpness: 0.15,
-      speed: 1.10,
-      gearBoost: 1.40,
-      friction: 0.005,
-      color: 0x0d9488,
-      tipType: 'ball'
-    },
-    {
-      id: 't_gb',
-      name: 'GB (ギヤボール軸)',
-      type: 'stamina',
-      rarity: 'SR',
-      price: 690,
-      atk: 11,
-      def: 14,
-      sta: 23,
-      burstRes: 21,
-      weight: 1.00,
-      balance: 0.93,
-      sharpness: 0.45,
-      speed: 1.32,
-      gearBoost: 1.85,
-      friction: 0.006,
-      color: 0x047857,
-      tipType: 'ball'
-    },
+      const atk = (type === 'attack' ? 14 : type === 'balance' ? 11 : 9) + bonus + (i % 5);
+      const def = (type === 'defense' ? 15 : type === 'balance' ? 12 : 10) + bonus + ((i + 1) % 5);
+      const sta = (type === 'stamina' ? 16 : type === 'balance' ? 13 : 11) + bonus + ((i + 3) % 5);
+      const burstRes = 16 + Math.floor(bonus * 0.7) + (i % 6);
 
-    // --- バランス系 ---
-    {
-      id: 't_taper',
-      name: 'T (テーパー軸)',
-      type: 'balance',
-      rarity: 'R',
-      price: 280,
-      atk: 13,
-      def: 14,
-      sta: 16,
-      burstRes: 20,
-      weight: 1.05,
-      balance: 0.88,
-      sharpness: 0.55,
-      speed: 1.44,
-      gearBoost: 1.72,
-      friction: 0.009,
-      color: 0xdc2626,
-      tipType: 'taper'
-    },
-    {
-      id: 't_p',
-      name: 'P (ポイント軸)',
-      type: 'balance',
-      rarity: 'SR',
-      price: 720,
-      atk: 15,
-      def: 16,
-      sta: 18,
-      burstRes: 22,
-      weight: 1.10,
-      balance: 0.91,
-      sharpness: 0.72,
-      speed: 1.54,
-      gearBoost: 1.88,
-      friction: 0.008,
-      color: 0xb45309,
-      tipType: 'taper'
+      list.push({
+        id: `r_gen_${String(i + 1).padStart(3, '0')}`,
+        name: `${lugs}-${hCode} (${lugs}爪#${i + 1})`,
+        type,
+        rarity,
+        price: rarityPrice(rarity, i),
+        atk,
+        def,
+        sta,
+        burstRes,
+        weight: Number((0.92 + ((i * 9) % 52) * 0.01).toFixed(2)),
+        balance: Number((0.65 + ((i * 7) % 31) * 0.01).toFixed(2)),
+        height: Number((0.18 + (hCode / 80) * 0.16).toFixed(2)),
+        radius: Number((0.50 + ((i * 5) % 14) * 0.01).toFixed(2)),
+        lugs,
+        color: pal.color
+      });
     }
-  ],
 
-  launcher: [
-    {
-      id: 'l_std_winder',
-      name: 'スタンダードワインダー',
-      type: 'balance',
-      rarity: 'N',
-      price: 0,
-      desc: '基本のワインダーランチャー。初速と回転のバランスが良い。',
-      launchSpeedMult: 1.0,
-      spinPowerMult: 1.0,
-      stabilityBonus: 0.0,
-      critBonus: 0.0,
-      color: 0x0284c7,
-      style: 'winder',
-      unlocked: true
-    },
-    {
-      id: 'l_light_shooter',
-      name: 'ライトシューター',
-      type: 'stamina',
-      rarity: 'N',
-      price: 200,
-      desc: '軽い引きでも初速が出やすい軽量ランチャー。素早い先制攻撃向き。',
-      launchSpeedMult: 1.18,
-      spinPowerMult: 0.95,
-      stabilityBonus: 0.05,
-      critBonus: 0.02,
-      color: 0x16a34a,
-      style: 'light',
-      unlocked: false
-    },
-    {
-      id: 'l_string_pro',
-      name: 'ストリングランチャー',
-      type: 'balance',
-      rarity: 'R',
-      price: 420,
-      desc: '糸巻き式でブレを抑え、安定した高回転シュートを撃ち出せる。',
-      launchSpeedMult: 1.08,
-      spinPowerMult: 1.12,
-      stabilityBonus: 0.14,
-      critBonus: 0.04,
-      color: 0x4f46e5,
-      style: 'string',
-      unlocked: false
-    },
-    {
-      id: 'l_heavy_gear',
-      name: 'ヘビーギヤランチャー',
-      type: 'attack',
-      rarity: 'SR',
-      price: 780,
-      desc: '強烈な回転力を叩き込む攻撃特化機。クリティカル率もアップ。',
-      launchSpeedMult: 1.15,
-      spinPowerMult: 1.25,
-      stabilityBonus: -0.04,
-      critBonus: 0.12,
-      color: 0xdc2626,
-      style: 'gear',
-      unlocked: false
-    },
-    {
-      id: 'l_guard_grip',
-      name: 'ガードグリップランチャー',
-      type: 'defense',
-      rarity: 'R',
-      price: 400,
-      desc: '姿勢安定とジャイロ耐性を高める防御寄りランチャー。',
-      launchSpeedMult: 0.96,
-      spinPowerMult: 1.08,
-      stabilityBonus: 0.20,
-      critBonus: 0.02,
-      color: 0x1d4ed8,
-      style: 'grip',
-      unlocked: false
-    },
-    {
-      id: 'l_dragon_crank',
-      name: 'ドラゴンクランク (SSR)',
-      type: 'balance',
-      rarity: 'SSR',
-      price: 1450,
-      desc: '初速・回転力・クリティカルを高い次元で両立した上位ランチャー。',
-      launchSpeedMult: 1.22,
-      spinPowerMult: 1.24,
-      stabilityBonus: 0.15,
-      critBonus: 0.14,
-      color: 0xd97706,
-      style: 'crank',
-      unlocked: false
+    return list.slice(0, count);
+  }
+
+  function makeBits(count = 300) {
+    const list = [
+      {
+        id: 't_flat',
+        name: 'F (太フラット軸)',
+        type: 'attack',
+        rarity: 'N',
+        price: 0,
+        atk: 14,
+        def: 10,
+        sta: 12,
+        burstRes: 18,
+        weight: 1.0,
+        balance: 0.78,
+        sharpness: 0.40,
+        speed: 1.55,
+        gearBoost: 1.80,
+        friction: 0.014,
+        color: 0x0284c7,
+        tipType: 'flat'
+      },
+      {
+        id: 't_normal_bal',
+        name: 'BF (バランスフラット軸)',
+        type: 'balance',
+        rarity: 'N',
+        price: 160,
+        atk: 12,
+        def: 12,
+        sta: 14,
+        burstRes: 18,
+        weight: 1.02,
+        balance: 0.86,
+        sharpness: 0.45,
+        speed: 1.38,
+        gearBoost: 1.65,
+        friction: 0.011,
+        color: 0x7c3aed,
+        tipType: 'taper'
+      },
+      {
+        id: 't_basic_def',
+        name: 'BS (ベーシックスパイク)',
+        type: 'defense',
+        rarity: 'N',
+        price: 160,
+        atk: 9,
+        def: 16,
+        sta: 14,
+        burstRes: 19,
+        weight: 1.12,
+        balance: 0.88,
+        sharpness: 0.70,
+        speed: 1.10,
+        gearBoost: 1.40,
+        friction: 0.009,
+        color: 0x4f46e5,
+        tipType: 'needle'
+      },
+      {
+        id: 't_basic_sta',
+        name: 'BO (ベーシックオーブ)',
+        type: 'stamina',
+        rarity: 'N',
+        price: 160,
+        atk: 9,
+        def: 12,
+        sta: 18,
+        burstRes: 18,
+        weight: 0.95,
+        balance: 0.90,
+        sharpness: 0.20,
+        speed: 1.15,
+        gearBoost: 1.45,
+        friction: 0.006,
+        color: 0x16a34a,
+        tipType: 'ball'
+      }
+    ];
+
+    for (let i = list.length; i < count; i++) {
+      const code = BIT_CODES[i % BIT_CODES.length];
+      const bName = BIT_NAMES[i % BIT_NAMES.length];
+      const type = TYPES[i % TYPES.length];
+      const rarity = pickRarity(i);
+      const bonus = rarityBonus(rarity);
+      const pal = PALETTES[i % PALETTES.length];
+
+      const atk = (type === 'attack' ? 15 : type === 'balance' ? 12 : 9) + bonus + (i % 5);
+      const def = (type === 'defense' ? 16 : type === 'balance' ? 12 : 10) + bonus + ((i + 2) % 5);
+      const sta = (type === 'stamina' ? 17 : type === 'balance' ? 13 : 11) + bonus + ((i + 1) % 5);
+      const burstRes = 17 + Math.floor(bonus * 0.65) + (i % 5);
+
+      list.push({
+        id: `t_gen_${String(i + 1).padStart(3, '0')}`,
+        name: `${code}-${i + 1} (${bName}軸)`,
+        type,
+        rarity,
+        price: rarityPrice(rarity, i),
+        atk,
+        def,
+        sta,
+        burstRes,
+        weight: Number((0.90 + ((i * 6) % 42) * 0.01).toFixed(2)),
+        balance: Number((0.72 + ((i * 5) % 24) * 0.01).toFixed(2)),
+        sharpness: Number((0.15 + ((i * 11) % 75) * 0.01).toFixed(2)),
+        speed: Number((1.00 + ((i * 8) % 95) * 0.01).toFixed(2)),
+        gearBoost: Number((1.25 + ((i * 9) % 110) * 0.01).toFixed(2)),
+        friction: Number((0.005 + ((i * 3) % 12) * 0.001).toFixed(3)),
+        color: pal.color,
+        tipType: TIP_TYPES[i % TIP_TYPES.length]
+      });
     }
-  ]
-};
+
+    return list.slice(0, count);
+  }
+
+  function makeLaunchers(count = 300) {
+    const list = [
+      {
+        id: 'l_std_winder',
+        name: 'スタンダードワインダー',
+        type: 'balance',
+        rarity: 'N',
+        price: 0,
+        desc: '基本のワインダーランチャー。初速と回転のバランスが良い。',
+        launchSpeedMult: 1.0,
+        spinPowerMult: 1.0,
+        stabilityBonus: 0.0,
+        critBonus: 0.0,
+        color: 0x0284c7,
+        style: 'winder',
+        unlocked: true
+      },
+      {
+        id: 'l_light_shooter',
+        name: 'ライトシューター',
+        type: 'stamina',
+        rarity: 'N',
+        price: 200,
+        desc: '軽い引きでも初速が出やすい軽量ランチャー。素早い先制攻撃向き。',
+        launchSpeedMult: 1.18,
+        spinPowerMult: 0.95,
+        stabilityBonus: 0.05,
+        critBonus: 0.02,
+        color: 0x16a34a,
+        style: 'light',
+        unlocked: false
+      },
+      {
+        id: 'l_string_pro',
+        name: 'ストリングランチャー',
+        type: 'balance',
+        rarity: 'R',
+        price: 420,
+        desc: '糸巻き式でブレを抑え、安定した高回転シュートを撃ち出せる。',
+        launchSpeedMult: 1.08,
+        spinPowerMult: 1.12,
+        stabilityBonus: 0.14,
+        critBonus: 0.04,
+        color: 0x4f46e5,
+        style: 'string',
+        unlocked: false
+      },
+      {
+        id: 'l_heavy_gear',
+        name: 'ヘビーギヤランチャー',
+        type: 'attack',
+        rarity: 'SR',
+        price: 780,
+        desc: '強烈な回転力を叩き込む攻撃特化機。クリティカル率もアップ。',
+        launchSpeedMult: 1.15,
+        spinPowerMult: 1.25,
+        stabilityBonus: -0.04,
+        critBonus: 0.12,
+        color: 0xdc2626,
+        style: 'gear',
+        unlocked: false
+      },
+      {
+        id: 'l_guard_grip',
+        name: 'ガードグリップランチャー',
+        type: 'defense',
+        rarity: 'R',
+        price: 400,
+        desc: '姿勢安定とジャイロ耐性を高める防御寄りランチャー。',
+        launchSpeedMult: 0.96,
+        spinPowerMult: 1.08,
+        stabilityBonus: 0.20,
+        critBonus: 0.02,
+        color: 0x1d4ed8,
+        style: 'grip',
+        unlocked: false
+      },
+      {
+        id: 'l_dragon_crank',
+        name: 'ドラゴンクランク (SSR)',
+        type: 'balance',
+        rarity: 'SSR',
+        price: 1450,
+        desc: '初速・回転力・クリティカルを高い次元で両立した上位ランチャー。',
+        launchSpeedMult: 1.22,
+        spinPowerMult: 1.24,
+        stabilityBonus: 0.15,
+        critBonus: 0.14,
+        color: 0xd97706,
+        style: 'crank',
+        unlocked: false
+      }
+    ];
+
+    for (let i = list.length; i < count; i++) {
+      const pre = LAUNCHER_PREFIXES[i % LAUNCHER_PREFIXES.length];
+      const type = TYPES[i % TYPES.length];
+      const rarity = pickRarity(i);
+      const pal = PALETTES[i % PALETTES.length];
+      const lv = Math.floor(i / LAUNCHER_PREFIXES.length) + 1;
+
+      list.push({
+        id: `l_gen_${String(i + 1).padStart(3, '0')}`,
+        name: `${pre}Mk-${lv} (#${i + 1})`,
+        type,
+        rarity,
+        price: rarityPrice(rarity, i),
+        desc: `${rarity}ランクの${pre}モデル（#${i + 1}）。`,
+        launchSpeedMult: Number((0.94 + ((i * 7) % 36) * 0.01).toFixed(2)),
+        spinPowerMult: Number((0.92 + ((i * 11) % 40) * 0.01).toFixed(2)),
+        stabilityBonus: Number((-0.05 + ((i * 5) % 30) * 0.01).toFixed(2)),
+        critBonus: Number((0.01 + ((i * 3) % 18) * 0.01).toFixed(2)),
+        color: pal.color,
+        style: LAUNCHER_STYLES[i % LAUNCHER_STYLES.length],
+        unlocked: false
+      });
+    }
+
+    return list.slice(0, count);
+  }
+
+  window.PARTS_DB = {
+    blade: makeBlades(300),
+    ratchet: makeRatchets(300),
+    bit: makeBits(300),
+    launcher: makeLaunchers(300)
+  };
+})();
